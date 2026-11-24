@@ -5,8 +5,8 @@ claim is marked **read** (BIQU's docs and repo, Moonraker's docs), **measured** 
 a printer, with the date) or **proposed**. Update it in the same change as the code it describes.
 Rule Zero applies.
 
-**State (2026-11-24): 0.0.1 written (milestone 0). Not yet installed on a printer. Nothing measured
-on a Panda PWR yet.**
+**State (end of 2026-11-24): 0.0.1 written (milestone 0), committed and pushed (`a49320f`). Not yet
+installed on a printer. Nothing measured on a Panda PWR yet.**
 
 ## 1. What it is
 
@@ -102,7 +102,7 @@ private repo's release assets). Licence: AGPL-3.0-or-later (Mauricio, 2026-11-24
 
 - **A supervised standard-library Python service** (`/usr/bin/python3`, no wheels), bound to
   127.0.0.1, port **8098** (read 2026-11-24: no published Bespok3d manifest or nginx location uses it;
-  not yet checked on a printer with other plugins installed). It polls the PWR and
+  measured 2026-11-24: nothing listens on it on Mauricio's U1). It polls the PWR and
   Moonraker, serves the page, and runs story 3. Not a Klipper extra: a slow or hung HTTP call to a
   Wi-Fi gadget must never stall Klipper's reactor.
 - **nginx location** `/panda-pwr/`: page and `/health` unguarded; every POST (Cancel, settings) an
@@ -204,7 +204,6 @@ armed and cancelled with nothing plugged into the main output.
 - Exact countdown semantics: does `auto_poweroff=1` cut at zero, does a running countdown survive a
   PWR reboot, does `countdown_ctl=0` always cancel it.
 - Does the V2's own Bambu-linked "power off after printing" stay inert with no Bambu printer bound?
-- Port 8098 free?
 - Does Moonraker on the U1 allow `machine/shutdown`, and does the U1 need anything before a cut
   (Snapmaker's own shutdown path, a `sync`)? If Moonraker cannot, this is an adapter (jinni) question
   for Lucio, not a script in the plugin.
