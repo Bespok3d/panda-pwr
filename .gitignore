@@ -1,0 +1,28 @@
+# Python caches. Inside panda-pwr/files/ one is not untidiness: the builder packs files/ verbatim and
+# the daemon refuses a package holding a member the manifest's files[] does not list.
+__pycache__/
+*.py[codz]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Virtual environments, including the gate's own.
+.venv*/
+venv/
+
+# Local builds. Releases are built and signed by CI.
+dist/
+
+# Superseded files awaiting review, per CLAUDE.md. Never committed.
+_trash/
+
+# Internal working notes: handovers, scratch. Never committed, never shipped.
+notes/
+
+# macOS. A stray .DS_Store inside panda-pwr/ is a failed install.
+.DS_Store
+
+# Never. Keys do not live in a repository.
+*.asc
+*.gpg
+*.key

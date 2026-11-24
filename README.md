@@ -1,0 +1,42 @@
+# panda-pwr
+
+A Bespok3d plugin for BIQU's **Panda PWR** smart power controller (V1 and V2): the mains switch
+with an energy meter and a switchable USB port that sits between the wall and the printer. It brings
+the Panda PWR into the printer's own web interface, and never cuts the power to a running printer.
+
+Bespok3d is a printer-agnostic plugin manager for Klipper printers on stock firmware. Plugins are
+signed `.b3` packages that the Bespok3d desktop app installs through a daemon on the printer.
+
+## Status
+
+**0.0.1, milestone 0, `experiment`.** The plugin installs a small service that serves a page at
+`/panda-pwr/` and a health check at `/panda-pwr/health`. It does not talk to the Panda PWR yet.
+Not yet installed on a printer. The plan, milestone by milestone, is [DESIGN.md](DESIGN.md).
+
+## Layout
+
+```text
+panda-pwr/                  the plugin: what the builder packs
+  manifest.json             the release contract
+  files/bin/panda-pwr.py    the service's entry point
+  files/lib/panda_pwr/      the service (Python standard library only)
+  files/etc/nginx/locations/panda-pwr.conf
+  doc/                      the store page, changelog and attributions
+  tests/                    pytest suite, and run.sh for CI and the release Action
+scripts/check.sh            the gate
+lib_bespok3d/               submodule: the shared gate tooling
+DESIGN.md                   the plan and what has been measured
+CLAUDE.md, AGENTS.md        the contract for AI assistants
+CONTRIBUTING.md             setup, gate, build, release
+```
+
+## Working on it
+
+Read [CONTRIBUTING.md](CONTRIBUTING.md), and [CLAUDE.md](CLAUDE.md) if you work with an AI
+assistant. The user-facing page is [panda-pwr/doc/README.md](panda-pwr/doc/README.md).
+
+Panda PWR is a product of BIQU / BIGTREETECH, who supplied the hardware this plugin is developed on.
+
+## Licence
+
+GNU Affero General Public License, version 3 or later. See [LICENSE](LICENSE).

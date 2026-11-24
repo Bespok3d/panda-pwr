@@ -1,0 +1,106 @@
+# SPDX-FileCopyrightText: Copyright (C) 2026 Mauker and the Bespok3d contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Routing for the plugin's own web interface.
+
+Routes are matched against the path alone, exactly, with the query string discarded first.
+Fluidd and Mainsail append cache-busting parameters, so a match against the raw request target
+404s in a way that looks like something else.
+
+There are no POST routes in 0.0.1. A POST is still drained before it is refused: this server keeps
+connections alive, and a body left in the socket would be parsed as the start of the next request.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+from collections.abc import Callable
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import Any
+from urllib.parse import urlsplit
+
+from panda_pwr.page import render_status_page
+from panda_pwr.service_identity import SERVICE_NAME, SERVICE_VERSION
+
+_log = logging.getLogger("bespok3d.panda_pwr")
+
+HTML_CONTENT_TYPE = "text/html; charset=utf-8"
+JSON_CONTENT_TYPE = "application/json"
+# Nothing this service accepts today is larger. Anything bigger is read and dropped, not stored.
+MAXIMUM_BODY_BYTES = 4096
+
+
+class PandaPwrRequestHandler(BaseHTTPRequestHandler):
+    """Dispatches a request to the route registered for its exact path."""
+
+    server_version = f"{SERVICE_NAME}/{SERVICE_VERSION}"
+    sys_version = ""
+    protocol_version = "HTTP/1.1"
+
+    def do_GET(self) -> None:  # noqa: N802  the name belongs to BaseHTTPRequestHandler
+        self._dispatch(GET_ROUTES)
+
+    def do_POST(self) -> None:  # noqa: N802  the name belongs to BaseHTTPRequestHandler
+        self._drain_the_body()
+        self._dispatch(POST_ROUTES)
+
+    def _drain_the_body(self) -> None:
+        announced_length = int(self.headers.get("Content-Length", "0") or 0)
+        if announced_length > 0:
+            self.rfile.read(min(announced_length, MAXIMUM_BODY_BYTES))
+
+    def _dispatch(self, routes: dict[str, Route]) -> None:
+        requested_path = urlsplit(self.path).path
+        route = routes.get(requested_path)
+        if route is None:
+            self.respond_json(
+                HTTPStatus.NOT_FOUND, {"error": "no such path", "path": requested_path}
+            )
+            return
+        route(self)
+
+    def respond_json(self, status: HTTPStatus, payload: dict[str, Any]) -> None:
+        self._respond(status, JSON_CONTENT_TYPE, json.dumps(payload).encode("utf-8"))
+
+    def respond_html(self, page: str) -> None:
+        self._respond(HTTPStatus.OK, HTML_CONTENT_TYPE, page.encode("utf-8"))
+
+    def _respond(self, status: HTTPStatus, content_type: str, body: bytes) -> None:
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, format: str, *args: Any) -> None:  # noqa: A002  signature is inherited
+        _log.debug("%s %s", self.address_string(), format % args)
+
+
+Route = Callable[[PandaPwrRequestHandler], None]
+
+
+def serve_status_page(handler: PandaPwrRequestHandler) -> None:
+    handler.respond_html(render_status_page(SERVICE_VERSION))
+
+
+def serve_health(handler: PandaPwrRequestHandler) -> None:
+    """Liveness and version only, so it answers even when everything around it is broken."""
+    handler.respond_json(
+        HTTPStatus.OK, {"service": SERVICE_NAME, "version": SERVICE_VERSION, "status": "ok"}
+    )
+
+
+GET_ROUTES: dict[str, Route] = {
+    "/": serve_status_page,
+    "/health": serve_health,
+}
+
+POST_ROUTES: dict[str, Route] = {}
+
+
+def build_server(bind_address: str, port: int) -> ThreadingHTTPServer:
+    server = ThreadingHTTPServer((bind_address, port), PandaPwrRequestHandler)
+    server.daemon_threads = True
+    return server

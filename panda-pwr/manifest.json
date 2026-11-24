@@ -1,0 +1,67 @@
+{
+  "name": "panda-pwr",
+  "title": "Panda PWR",
+  "version": "0.0.1",
+  "description": "Brings the BIQU Panda PWR smart power controller into your printer's web interface.\n\nThis first version is the foundation only: it installs a page and a health check and does not talk to your Panda PWR yet. Reading its power meter, switching its USB port from Fluidd and Mainsail, and switching the printer off safely after a print come in the next versions.\n\nIt never cuts the power to a running printer. The Panda PWR feeds the printer's own computer, so the only way this plugin will ever switch the printer off is after a clean shutdown, and only if you turn that on.",
+  "tagline": "Your Panda PWR, in your printer's web interface.",
+  "category": "system",
+  "channel": "experiment",
+  "printer_specific": false,
+  "min_daemon_version": "0.14.0",
+  "changelog": "doc/CHANGELOG.md",
+  "source": "https://github.com/Bespok3d/panda-pwr",
+  "publisher": "PLACEHOLDER",
+  "author": "bespoked",
+  "license": "https://github.com/Bespok3d/panda-pwr/blob/main/LICENSE",
+  "provides": [],
+  "require": [],
+  "conflicts": [],
+  "requires": {
+    "capabilities": [
+      "klipper-generic"
+    ],
+    "variables": []
+  },
+  "permissions": [
+    "web-location",
+    "managed-service",
+    "restart"
+  ],
+  "install": {
+    "place": [
+      {
+        "class": "web-location",
+        "src": "files/etc/nginx/locations/panda-pwr.conf"
+      }
+    ],
+    "service": [
+      {
+        "name": "panda-pwr",
+        "command": "/usr/bin/python3",
+        "args": [
+          "-u",
+          "$BESPOK3D_PLUGINS/panda-pwr/files/bin/panda-pwr.py",
+          "--bind",
+          "127.0.0.1",
+          "--port",
+          "8098"
+        ],
+        "autostart": true,
+        "ports": [
+          8098
+        ]
+      }
+    ],
+    "restart": [
+      "web"
+    ]
+  },
+  "endpoints": [
+    {
+      "label": "Panda PWR",
+      "path": "/panda-pwr/"
+    }
+  ],
+  "files": [],
+  "attributions": "# Attributions - panda-pwr\n\n**Plugin author:** the Bespok3d contributors\n\nNo third-party code ships in this package.\n\nPanda PWR is a product of BIQU / BIGTREETECH, who supplied the hardware this plugin was developed on. The plugin is written against the HTTP interface BIQU documents for it (https://github.com/bigtreetech/PandaPWR/blob/master/pwr_api.md).\n"
+}
