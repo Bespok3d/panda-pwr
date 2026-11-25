@@ -60,7 +60,7 @@ Read (BIQU's `pwr_api.md` in `bigtreetech/PandaPWR`, written for V1):
 
 | Milestone | What | Proves | State |
 | --- | --- | --- | --- |
-| 0 | Installs; a supervised service serves `/panda-pwr/` and `/panda-pwr/health`; nothing talks to the PWR | The plugin's plumbing on a U1 | Written as 0.0.1, not yet installed |
+| 0 | Installs; a supervised service serves `/panda-pwr/` and `/panda-pwr/health`; nothing talks to the PWR | The plugin's plumbing on a U1 | Written as 0.0.1. **Installed on Mauricio's U1 by 2026-11-25 (measured, his paste): `/panda-pwr/health` answered `{"service": "panda-pwr", "version": "0.0.1", "status": "ok"}`.** Not yet reported: the page's installed sentence, the service back after a power cycle, an uninstall that leaves nothing. Passed when those three are seen |
 | 1 | The page shows live readings (story 1), refreshed every few seconds; "PWR not reachable" said plainly | The API on V1 and V2, from the printer's network | Not started |
 | 2 | USB port as a Moonraker power device (story 2), `locked_while_printing: True` | Moonraker's `http` power type on the U1 | Not started |
 | 3 | Safe power-off after a print (story 3), off by default | The whole hazard of section 2, on hardware, many times | Not started |
