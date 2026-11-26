@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.5
+
+The USB switches from 0.0.4 did not appear in Fluidd and Mainsail: Moonraker refused to load them,
+because their templates were written in a form Moonraker does not read. They are written its way
+now, so `panda_pwr_usb_a` and `panda_pwr_usb_c` load. Nothing else changed.
+
 ## 0.0.4
 
 Your Panda PWR's USB ports are now switches in Fluidd and Mainsail, named `panda_pwr_usb_a` and

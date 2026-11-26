@@ -61,3 +61,14 @@ def test_the_fragment_is_placed_and_moonraker_restarted() -> None:
 def test_no_device_or_route_names_the_main_output() -> None:
     assert "sw_power" not in FRAGMENT_PATH.read_text(encoding="utf-8")
     assert all("power" not in path for path in [*GET_ROUTES, *POST_ROUTES])
+
+
+def test_expressions_use_moonraker_s_single_braces() -> None:
+    # Moonraker's templates delimit an expression with { } (its docs' examples end in
+    # `{resp["state"]}`). Measured 2026-11-26 on a U1: `{{ response.json()["state"] }}` failed to
+    # load both devices with "expected token ':', got '}'".
+    text = FRAGMENT_PATH.read_text(encoding="utf-8")
+    assert "{{" not in text and "}}" not in text
+    for section in fragment().values():
+        if section.name != "DEFAULT":
+            assert section["response_template"].strip().endswith('{response.json()["state"]}')
