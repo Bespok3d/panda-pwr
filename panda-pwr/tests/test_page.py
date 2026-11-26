@@ -92,3 +92,14 @@ def test_a_page_without_a_reading_still_renders() -> None:
                     reading=None)
     assert "No address." in page
     assert "<table>" not in page
+
+
+def summary_paragraph(page: str) -> str:
+    return page.split("<h1>Panda PWR</h1>", 1)[1].split("</p>", 1)[0]
+
+
+def test_the_summary_is_calm_only_while_reading_current_values() -> None:
+    assert 'class="status"' in summary_paragraph(page_for())
+    stale = {**SAMPLE_STATUS["reading"], "stale": True, "age_seconds": 40.0}
+    assert 'class="problem"' in summary_paragraph(page_for(reading=stale))
+    assert 'class="problem"' in summary_paragraph(page_for(state="unreachable"))

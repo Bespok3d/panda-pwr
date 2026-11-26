@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import errno
 import socket
 
 import pytest
@@ -14,7 +15,7 @@ from fake_devices import (
     pretend_unknown_device,
     pretend_v2,
 )
-from panda_pwr.device_http import DeviceUnreachableError
+from panda_pwr.device_http import DeviceUnreachableError, why_unreachable
 from panda_pwr.firmware import DetectedFirmware, FirmwareFamily, detect_firmware
 from panda_pwr.settings import PwrAddress
 from pretend_pwr import PretendPwr, running
@@ -54,3 +55,12 @@ def test_nothing_answering_raises_with_a_sentence_of_ours() -> None:
         closed_port = unused.getsockname()[1]
     with pytest.raises(DeviceUnreachableError, match="refused the connection"):
         detect_firmware(PwrAddress("127.0.0.1", closed_port))
+
+
+def test_a_device_gone_from_the_network_is_said_in_words() -> None:
+    # Seen 2026-11-26: the V2 off mains gave "could not be reached (OSError)".
+    sentence = why_unreachable(
+        PwrAddress("192.0.2.10"), OSError(errno.EHOSTUNREACH, "No route to host")
+    )
+    assert sentence.startswith("192.0.2.10 is not on the network right now")
+    assert "OSError" not in sentence

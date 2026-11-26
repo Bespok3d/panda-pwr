@@ -16,17 +16,26 @@ from typing import Any
 from panda_pwr.page_template import PAGE_TEMPLATE
 
 REFRESH_SECONDS = 5
+# The states the summary shows calmly. Every other state, and a stale reading, shows as a problem.
+CALM_STATES = frozenset({"reading", "connecting"})
 
 
 def render_status_page(version: str, status: dict[str, Any]) -> str:
     return PAGE_TEMPLATE.format(
         refresh_seconds=REFRESH_SECONDS,
         version=escape(version),
+        summary_class=summary_class(status),
         summary=escape(status["summary"]),
         problem=paragraph("problem", status.get("problem")),
         device=device_paragraph(status),
         readings=readings_section(status.get("reading")),
     )
+
+
+def summary_class(status: dict[str, Any]) -> str:
+    reading = status.get("reading")
+    stale = reading is not None and reading["stale"]
+    return "status" if status["state"] in CALM_STATES and not stale else "problem"
 
 
 def paragraph(css_class: str, text: str | None) -> str:

@@ -68,6 +68,7 @@ def pretend_v2(websocket_script: list[tuple[str, object]] | None = None) -> Pret
         answers={"/device-info": as_json(V2_DEVICE_INFO)},
         fallback=REDIRECT_HOME,
         websocket_script=script,
+        v2_pwr_info=v2_pwr_info(230.5, 120.4),
     )
 
 
@@ -86,10 +87,21 @@ def pretend_stock_v1() -> PretendPwr:
         answers={
             "/get_state": as_json(state),
             "/update_ele_data": as_json(STOCK_V1_ELE_DATA),
+            "/set": Answer(content_type="text/plain", body=b"OK"),
             "/": WEB_PAGE,
         },
         fallback=REDIRECT_HOME,
+        on_post=stock_v1_takes_usb_form,
     )
+
+
+def stock_v1_takes_usb_form(device: PretendPwr, path: str, form: str) -> None:
+    """A stock V1 switching its USB port as BIQU's pwr_api.md describes `POST /set usb=0|1`."""
+    fields = dict(field.split("=", 1) for field in form.split("&") if "=" in field)
+    if path != "/set" or "usb" not in fields:
+        return
+    ele_data = json.loads(device.answers["/update_ele_data"].body)
+    device.answers["/update_ele_data"] = as_json({**ele_data, "usb_state": int(fields["usb"])})
 
 
 def pretend_community_v1() -> PretendPwr:

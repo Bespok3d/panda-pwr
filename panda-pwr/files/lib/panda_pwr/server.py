@@ -6,9 +6,9 @@ Routes are matched against the path alone, exactly, with the query string discar
 Fluidd and Mainsail append cache-busting parameters, so a match against the raw request target
 404s in a way that looks like something else.
 
-There are no POST routes: in 0.0.2 the plugin only reads. A POST is still drained before it is
-refused: this server keeps connections alive, and a body left in the socket would be parsed as the
-start of the next request.
+The only POST routes switch a USB port (`usb_routes.py`, since 0.0.4). A POST body is drained
+before anything else: this server keeps connections alive, and a body left in the socket would be
+parsed as the start of the next request.
 """
 
 from __future__ import annotations
@@ -26,6 +26,7 @@ from panda_pwr.monitor import PwrMonitor
 from panda_pwr.page import render_status_page
 from panda_pwr.service_identity import SERVICE_NAME, SERVICE_VERSION
 from panda_pwr.status import status_document
+from panda_pwr.usb_routes import USB_GET_ROUTES, USB_POST_ROUTES
 
 _log = logging.getLogger("bespok3d.panda_pwr")
 
@@ -118,9 +119,10 @@ GET_ROUTES: dict[str, Route] = {
     "/": serve_status_page,
     "/health": serve_health,
     "/status": serve_status,
+    **USB_GET_ROUTES,
 }
 
-POST_ROUTES: dict[str, Route] = {}
+POST_ROUTES: dict[str, Route] = {**USB_POST_ROUTES}
 
 
 def build_server(bind_address: str, port: int, monitor: PwrMonitor) -> PandaPwrServer:

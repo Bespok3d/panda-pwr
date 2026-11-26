@@ -9,6 +9,7 @@ import hashlib
 import socket
 import struct
 import threading
+from collections.abc import Callable
 
 HANDSHAKE_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 CLOSE_OPCODE = 0x8
@@ -38,8 +39,8 @@ def read_exactly(connection: socket.socket, count: int) -> bytes:
     return received
 
 
-def client_frame_opcode(connection: socket.socket) -> int:
-    """Reads one client frame and returns its opcode. Every client frame must be masked."""
+def client_frame(connection: socket.socket) -> tuple[int, bytes]:
+    """One client frame: its opcode and unmasked payload. Every client frame must be masked."""
     first_byte, second_byte = read_exactly(connection, 2)
     assert second_byte & 0x80, "a client frame arrived unmasked"
     length = second_byte & 0x7F
@@ -47,21 +48,31 @@ def client_frame_opcode(connection: socket.socket) -> int:
         length = struct.unpack(">H", read_exactly(connection, 2))[0]
     if length == 127:
         length = struct.unpack(">Q", read_exactly(connection, 8))[0]
-    read_exactly(connection, 4 + length)
-    return int(first_byte & 0x0F)
+    mask = read_exactly(connection, 4)
+    payload = bytes(
+        byte ^ mask[position % 4] for position, byte in enumerate(read_exactly(connection, length))
+    )
+    return int(first_byte & 0x0F), payload
 
 
 def client_frames_until_closed(
-    connection: socket.socket, stopping: threading.Event, opcodes: list[int]
+    connection: socket.socket,
+    stopping: threading.Event,
+    opcodes: list[int],
+    on_text: Callable[[str], None],
 ) -> None:
-    """Notes the opcode of everything the client sends, until it closes or the device stops."""
+    """Notes the opcode of everything the client sends, hands each text message to `on_text`, until
+    the client closes or the device stops."""
     connection.settimeout(0.05)
     while not stopping.is_set():
         try:
-            opcodes.append(client_frame_opcode(connection))
+            opcode, payload = client_frame(connection)
         except TimeoutError:
             continue
         except (ConnectionError, OSError):
             break
-        if opcodes[-1] == CLOSE_OPCODE:
+        opcodes.append(opcode)
+        if opcode == TEXT_OPCODE:
+            on_text(payload.decode())
+        if opcode == CLOSE_OPCODE:
             break

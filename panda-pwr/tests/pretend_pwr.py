@@ -9,10 +9,11 @@ a test can prove the plugin only read.
 from __future__ import annotations
 
 import io
+import json
 import socketserver
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 
@@ -44,7 +45,14 @@ class PretendPwr:
     # ("ping", bytes), ("raw", bytes), ("sleep", float), ("close", None). None: /ws is HTTP only.
     websocket_script: list[tuple[str, object]] | None = None
     send_first_step_with_handshake: bool = False
+    # A V2's state as its commands change it; when set, each command is answered with the whole
+    # `pwr_info`, as the real V2 does (measured 2026-11-26). None: commands go unanswered.
+    v2_pwr_info: dict[str, object] | None = None
+    # Called for each POST with (path, form body); a stock V1 changes its answers here.
+    on_post: Callable[[PretendPwr, str, str], None] | None = None
     request_lines: list[str] = field(default_factory=list)
+    posted: list[tuple[str, str]] = field(default_factory=list)
+    client_texts: list[str] = field(default_factory=list)
     client_opcodes: list[int] = field(default_factory=list)
     websocket_connections: int = 0
     port: int = 0
@@ -63,12 +71,27 @@ class PretendHandler(socketserver.StreamRequestHandler):
         if path == "/ws" and device.websocket_script is not None:
             self.speak_websocket(device, headers["sec-websocket-key"])
             return
+        if request_line.startswith("POST "):
+            self.take_post(device, path, headers)
         answer = device.answers.get(path, device.fallback)
         self.wfile.write(
             f"HTTP/1.1 {answer.status}\r\nContent-Type: {answer.content_type}\r\n"
             f"Content-Length: {len(answer.body)}\r\nConnection: close\r\n\r\n".encode()
             + answer.body
         )
+
+    def take_post(self, device: PretendPwr, path: str, headers: dict[str, str]) -> None:
+        form = self.rfile.read(int(headers.get("content-length", "0"))).decode()
+        device.posted.append((path, form))
+        if device.on_post is not None:
+            device.on_post(device, path, form)
+
+    def answer_command(self, device: PretendPwr, command_text: str) -> None:
+        device.client_texts.append(command_text)
+        if device.v2_pwr_info is None:
+            return
+        device.v2_pwr_info.update(json.loads(command_text).get("pwr_info", {}))
+        self.wfile.write(server_frame(0x1, json.dumps({"pwr_info": device.v2_pwr_info}).encode()))
 
     def speak_websocket(self, device: PretendPwr, key: str) -> None:
         device.websocket_connections += 1
@@ -85,7 +108,12 @@ class PretendHandler(socketserver.StreamRequestHandler):
                 time.sleep(float(str(step[1])))
                 continue
             self.wfile.write(frames_for(step))
-        client_frames_until_closed(self.connection, device.stopping, device.client_opcodes)
+        client_frames_until_closed(
+            self.connection,
+            device.stopping,
+            device.client_opcodes,
+            lambda command_text: self.answer_command(device, command_text),
+        )
 
 
 def frames_for(step: tuple[str, object]) -> bytes:

@@ -90,3 +90,22 @@ def test_a_device_that_does_not_speak_websocket_is_refused() -> None:
     # A stock V1 answers /ws with a 302 (measured 2026-11-26).
     with running(pretend_stock_v1()) as device, pytest.raises(WebSocketRefusedError):
         open_to(device)
+
+
+def test_a_command_goes_out_as_one_masked_text_frame() -> None:
+    device = pretend_v2([("text", v2_first_message())])
+    with running(device):
+        connection = open_to(device)
+        connection.next_text_message()
+        connection.send_text('{"pwr_info": {"sw_usba": 0}}')
+        wait_for(lambda: device.client_texts)
+        connection.close()
+    assert device.client_texts == ['{"pwr_info": {"sw_usba": 0}}']
+
+
+def test_a_long_message_is_never_sent() -> None:
+    with running(pretend_v2([("text", v2_first_message())])) as device:
+        connection = open_to(device)
+        with pytest.raises(WebSocketClosedError):
+            connection.send_text("x" * 200)
+        connection.close()

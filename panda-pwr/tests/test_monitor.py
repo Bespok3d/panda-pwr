@@ -8,10 +8,7 @@ from __future__ import annotations
 import json
 import logging
 import socket
-import threading
 import time
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
@@ -22,51 +19,13 @@ from fake_devices import (
     pretend_v2,
     v2_first_message,
 )
+from monitor_helpers import monitoring, settings_for, snapshot_when
 from panda_pwr.firmware import FirmwareFamily
-from panda_pwr.monitor import PwrMonitor
-from panda_pwr.monitor_state import ConnectionState, MonitorSnapshot
+from panda_pwr.monitor_state import ConnectionState
 from panda_pwr.page import render_status_page
-from panda_pwr.readers import ReaderTiming
 from panda_pwr.status import status_document
 from pretend_frames import TEXT_OPCODE
 from pretend_pwr import running
-
-QUICK_TIMING = ReaderTiming(
-    idle_tick_seconds=0.05,
-    silence_before_reconnect_seconds=0.4,
-    stock_v1_poll_seconds=0.05,
-    connect_timeout_seconds=1.0,
-)
-
-
-def settings_for(tmp_path: Path, host: str) -> Path:
-    settings = tmp_path / "user_vars.json"
-    settings.write_text(json.dumps({"PANDA_PWR_HOST": host}), encoding="utf-8")
-    return settings
-
-
-@contextmanager
-def monitoring(settings: Path | None) -> Iterator[PwrMonitor]:
-    monitor = PwrMonitor(settings, QUICK_TIMING)
-    loop = threading.Thread(target=monitor.run, daemon=True)
-    loop.start()
-    try:
-        yield monitor
-    finally:
-        monitor.stop()
-        loop.join(timeout=5)
-
-
-def snapshot_when(
-    monitor: PwrMonitor, condition: Callable[[MonitorSnapshot], bool]
-) -> MonitorSnapshot:
-    deadline = time.monotonic() + 5.0
-    while time.monotonic() < deadline:
-        snapshot = monitor.snapshot()
-        if condition(snapshot):
-            return snapshot
-        time.sleep(0.02)
-    raise AssertionError(f"never reached; last: {monitor.snapshot()}")
 
 
 def test_a_v2_is_read_live_and_its_secrets_go_nowhere(

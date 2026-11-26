@@ -38,12 +38,16 @@ class ReaderTiming:
     silence_before_reconnect_seconds: float = 30.0
     stock_v1_poll_seconds: float = 5.0
     connect_timeout_seconds: float = 5.0
+    # How long a USB switch waits for the Panda PWR to report the new state.
+    switch_confirm_seconds: float = 5.0
 
 
 class ReadingSink(Protocol):
     def take_reading(self, reading: PowerReading) -> None: ...
 
     def take_firmware_version(self, version: str) -> None: ...
+
+    def take_v2_connection(self, connection: WebSocketConnection | None) -> None: ...
 
     def should_stop_following(self) -> bool: ...
 
@@ -64,9 +68,11 @@ def follow_v2(address: PwrAddress, sink: ReadingSink, timing: ReaderTiming) -> N
     )
     raw_socket.settimeout(timing.idle_tick_seconds)
     connection = WebSocketConnection(raw_socket, early_bytes)
+    sink.take_v2_connection(connection)
     try:
         listen_to_v2(connection, sink, timing)
     finally:
+        sink.take_v2_connection(None)
         connection.close()
 
 

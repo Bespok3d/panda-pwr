@@ -3,17 +3,16 @@
 """The loop that keeps one Panda PWR followed: read the address, recognize the firmware, follow it,
 and after a failure try again with a growing wait. It only ever reads (DESIGN.md 4, milestone 1).
 
-A class because it holds state that changes for as long as the service runs: the latest snapshot,
-behind a lock, since the web server's threads read it while this loop writes it.
+A class because it holds state that changes for as long as the service runs: the latest snapshot
+(in a SnapshotStore, which the web server's threads read while this loop writes), the address being
+followed, and a V2's open connection, which a USB switch sends its command over.
 """
 
 from __future__ import annotations
 
-import dataclasses
 import logging
 import threading
 from pathlib import Path
-from typing import Any
 
 from panda_pwr.firmware import DetectedFirmware, FirmwareFamily, detect_firmware
 from panda_pwr.monitor_state import ConnectionState, MonitorSnapshot
@@ -21,6 +20,8 @@ from panda_pwr.problems import failure_sentence, not_recognized_sentence, not_se
 from panda_pwr.readers import FOLLOWING_FAILURES, ReaderTiming, follow_stock_v1, follow_v2
 from panda_pwr.readings import PowerReading
 from panda_pwr.settings import PwrAddress, read_address_setting
+from panda_pwr.snapshot_store import SnapshotStore
+from panda_pwr.websocket_connection import WebSocketConnection
 
 _log = logging.getLogger("bespok3d.panda_pwr")
 
@@ -43,16 +44,21 @@ def wait_before_following_again(failures_in_a_row: int) -> float:
 class PwrMonitor:
     def __init__(self, settings_path: Path | None, timing: ReaderTiming | None = None) -> None:
         self._settings_path = settings_path
-        self._timing = timing or ReaderTiming()
-        self._lock = threading.Lock()
-        self._snapshot = MonitorSnapshot()
+        self.timing = timing or ReaderTiming()
+        self.store = SnapshotStore()
         self._stopping = threading.Event()
         self._following: PwrAddress | None = None
+        self._v2_connection: WebSocketConnection | None = None
         self._readings_this_time = 0
 
     def snapshot(self) -> MonitorSnapshot:
-        with self._lock:
-            return self._snapshot
+        return self.store.current()
+
+    def following_address(self) -> PwrAddress | None:
+        return self._following
+
+    def v2_connection(self) -> WebSocketConnection | None:
+        return self._v2_connection
 
     def stop(self) -> None:
         self._stopping.set()
@@ -103,7 +109,7 @@ class PwrMonitor:
             )
             return
         self._update(firmware=firmware)
-        follower(address, self, self._timing)
+        follower(address, self, self.timing)
 
     # The ReadingSink the followers report to.
 
@@ -116,6 +122,9 @@ class PwrMonitor:
         if firmware is not None and firmware.version != version:
             self._update(firmware=DetectedFirmware(firmware.family, version))
 
+    def take_v2_connection(self, connection: WebSocketConnection | None) -> None:
+        self._v2_connection = connection
+
     def should_stop_following(self) -> bool:
         if self._stopping.is_set():
             return True
@@ -125,9 +134,7 @@ class PwrMonitor:
         self._stopping.wait(seconds)
 
     def _replace(self, snapshot: MonitorSnapshot) -> None:
-        with self._lock:
-            self._snapshot = snapshot
+        self.store.replace(snapshot)
 
-    def _update(self, **changes: Any) -> None:
-        with self._lock:
-            self._snapshot = dataclasses.replace(self._snapshot, **changes)
+    def _update(self, **changes: object) -> None:
+        self.store.update(**changes)

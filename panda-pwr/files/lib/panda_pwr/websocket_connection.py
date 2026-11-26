@@ -1,6 +1,10 @@
 # SPDX-FileCopyrightText: Copyright (C) 2026 Mauker and the Bespok3d contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Reading text messages from an open WebSocket. It never sends a message, only control frames.
+"""Reading text messages from an open WebSocket, and sending the odd one.
+
+The only message ever sent is a USB switch command built in `usb_ports.py`; everything else it
+sends is a control frame (a pong, a close). Sends are serialized by a lock, because a command comes
+from a web request's thread while the reader's thread may be answering a ping.
 
 A frame is taken out of the buffer only once all of it has arrived. That makes a socket timeout
 safe at any point: nothing half-read is lost, and the caller can use the timeout as an idle tick
@@ -12,6 +16,7 @@ from __future__ import annotations
 import os
 import socket
 import struct
+import threading
 from dataclasses import dataclass
 
 CONTINUATION_FRAME = 0x0
@@ -69,6 +74,10 @@ class WebSocketConnection:
     def __init__(self, connection: socket.socket, early_bytes: bytes = b"") -> None:
         self._socket = connection
         self._buffer = bytearray(early_bytes)
+        self._sending = threading.Lock()
+
+    def send_text(self, message_text: str) -> None:
+        self._send_frame(TEXT_FRAME, message_text.encode("utf-8"))
 
     def next_text_message(self) -> str:
         """The next whole text message.
@@ -124,8 +133,13 @@ class WebSocketConnection:
         return Frame(bool(first_byte & FINAL_FRAGMENT_BIT), first_byte & OPCODE_BITS, payload)
 
     def _send_control(self, opcode: int, payload: bytes) -> None:
-        """A client must mask every frame it sends (RFC 6455 5.3)."""
+        self._send_frame(opcode, payload[:LONGEST_CONTROL_PAYLOAD])
+
+    def _send_frame(self, opcode: int, payload: bytes) -> None:
+        """A client must mask every frame it sends (RFC 6455 5.3). Commands are short."""
+        if len(payload) > LONGEST_CONTROL_PAYLOAD:
+            raise WebSocketClosedError("a message this long is never sent to the Panda PWR")
         mask = os.urandom(MASK_BYTES)
-        body = payload[:LONGEST_CONTROL_PAYLOAD]
-        header = bytes([FINAL_FRAGMENT_BIT | opcode, MASKED_BIT | len(body)])
-        self._socket.sendall(header + mask + unmasked(body, mask))
+        header = bytes([FINAL_FRAGMENT_BIT | opcode, MASKED_BIT | len(payload)])
+        with self._sending:
+            self._socket.sendall(header + mask + unmasked(payload, mask))

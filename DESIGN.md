@@ -8,8 +8,9 @@ Rule Zero applies.
 **State (2026-11-26, evening): 0.0.2 (milestone 1, live readings) is written and the gate is
 green, and it is **installed on Mauricio's U1 and reading his V2** (measured 2026-11-26, his
 screenshots: idle, with a load, and off mains). 0.0.3 fixes what the off-mains test showed (section
-4, milestone 1) and is installed on his U1, where the fix was seen. Milestone 0 passed. Next:
-milestone 2 (the USB ports), then the history (2b, his order). It recognizes the firmware at the address it is given
+4, milestone 1) and is installed on his U1, where the fix was seen. Milestone 0 passed; milestone 1
+passed on the V2. 0.0.4 (milestone 2, the USB ports as Moonraker power devices) is written, gate
+green, not yet installed. Then the history (2b, his order). It recognizes the firmware at the address it is given
 (section 10) and reads a V2 over its WebSocket (3.2) and a V1 on BIQU's firmware over HTTP (3.1),
 read-only. A V1 on the community firmware is recognized and named, not read. Everything about the
 V1 is tested against pretend devices only; the check sheet for Daniel's V1 is outside the repo, in
@@ -158,8 +159,8 @@ resolve on the U1.** The U1's system Python runs a standard-library WebSocket cl
 | Milestone | What | Proves | State |
 | --- | --- | --- | --- |
 | 0 | Installs; a supervised service serves `/panda-pwr/` and `/panda-pwr/health`; nothing talks to the PWR | The plugin's plumbing on a U1 | Written as 0.0.1. **Installed on Mauricio's U1 by 2026-11-25 (measured, his paste): `/panda-pwr/health` answered `{"service": "panda-pwr", "version": "0.0.1", "status": "ok"}`.** The page's installed sentence seen on 0.0.2 (2026-11-26, his screenshot: "Version 0.0.2 is installed and running."). **Power cycle, measured 2026-11-26:** the U1 rebooted with 0.0.2 installed; the page answered 502 at first (nginx up before the service) and worked on a refresh. A friendlier "starting" answer is an idea, not planned (an nginx change, untestable in the VM). **Uninstall, measured 2026-11-26:** no `panda-pwr` process left (`pgrep`); `/panda-pwr/health` through nginx answered 200, which proves nothing: with the location gone, the request falls through to Fluidd's page (he was sent to Fluidd in a browser). The right checks are that the answer is Fluidd's HTML, not our JSON, that nothing listens on 8098, and that the plugin's directory is gone. **Seen 2026-11-26 (his pastes):** Fluidd's HTML on `/panda-pwr/health`, nothing on 8098, and under `/userdata/bespok3d` only `var/log/panda-pwr.log`, the daemon's log of the service, which stays by design for now (whether an uninstall should offer to remove a plugin's data and logs is a Bespok3d team question). **Passed** |
-| 1 | The page shows live readings (story 1) as the PWR pushes them; "PWR not reachable" and a stale reading said plainly | The V2's WebSocket from the printer's network; a stock V1 over HTTP | **Written as 0.0.2 (2026-11-26), gate green. Installed on Mauricio's U1 the same evening and reading his V2 (measured, his screenshot):** "Reading the Panda PWR.", the V2 found as "Panda PWR V2, BIQU firmware V1.0.0", 233.1 V, 0.003 A, 0.2 W (the meter's floor, nothing on its output), 0.000 kWh, printer power, USB-A and USB-C on. **With a load** (his pen plotter, idle): 230.6 V, 0.082 A, 5.7 W, so the readings follow a load. **Off mains** (load off, the V2 unplugged): after 55 s the page showed "These readings are 55 seconds old: not current." but still "Reading the Panda PWR." at the top, because the connection stays open when the V2 loses power and was only given up after 60 s of silence. **0.0.3** says at the top that the readings stopped, and gives up after 30 s (the stale limit), with a test for each. **0.0.3 on his U1, 2026-11-26 (his screenshots):** reading the V2 at 231.6 V; then off mains, at 37 s: "The Panda PWR is not reachable. Trying again.", "did not answer within 5 seconds", and "These readings are 37 seconds old: not current." The summary box stays green in that state; colouring it by state is a small polish for the next version. The readings coming back when the V2 returns was not reported. The firmware is recognized first (section 10). V2: one long-lived connection to `/ws`; from every message only `pwr_info` and `settings.fw_version` are kept, the rest dropped at once; the pushes taken; after 60 s of silence the connection is opened again (the dump on connect brings a fresh reading). Stock V1: `GET /update_ele_data` every 5 s. A reading older than 30 s is shown as stale; after a failure the next try waits 2, 4, 8 s and so on up to 60 s. Read-only: nothing is sent but WebSocket control frames (a pong, a close). Community firmware: recognized, named, not read. `/status` serves the same as the page, as JSON. **Passed on the V2** (his U1), but for seeing the readings come back by themselves after the V2 returns (the tests cover it; not yet seen). **Still open on the V1:** Daniel's check sheet |
-| 2 | USB port as a Moonraker power device (story 2), `locked_while_printing: True` | Moonraker's `http` power type on the U1 | Not started. On the V2 there are two USB ports (A and C), and Moonraker's `http` type cannot speak WebSocket, so the device would point at our own service on loopback, which sends `sw_usba` or `sw_usbc` (proposed) |
+| 1 | The page shows live readings (story 1) as the PWR pushes them; "PWR not reachable" and a stale reading said plainly | The V2's WebSocket from the printer's network; a stock V1 over HTTP | **Written as 0.0.2 (2026-11-26), gate green. Installed on Mauricio's U1 the same evening and reading his V2 (measured, his screenshot):** "Reading the Panda PWR.", the V2 found as "Panda PWR V2, BIQU firmware V1.0.0", 233.1 V, 0.003 A, 0.2 W (the meter's floor, nothing on its output), 0.000 kWh, printer power, USB-A and USB-C on. **With a load** (his pen plotter, idle): 230.6 V, 0.082 A, 5.7 W, so the readings follow a load. **Off mains** (load off, the V2 unplugged): after 55 s the page showed "These readings are 55 seconds old: not current." but still "Reading the Panda PWR." at the top, because the connection stays open when the V2 loses power and was only given up after 60 s of silence. **0.0.3** says at the top that the readings stopped, and gives up after 30 s (the stale limit), with a test for each. **0.0.3 on his U1, 2026-11-26 (his screenshots):** reading the V2 at 231.6 V; then off mains, at 37 s: "The Panda PWR is not reachable. Trying again.", "did not answer within 5 seconds", and "These readings are 37 seconds old: not current." The summary box stays green in that state; colouring it by state is a small polish for the next version. The readings coming back when the V2 returns was not reported. The firmware is recognized first (section 10). V2: one long-lived connection to `/ws`; from every message only `pwr_info` and `settings.fw_version` are kept, the rest dropped at once; the pushes taken; after 60 s of silence the connection is opened again (the dump on connect brings a fresh reading). Stock V1: `GET /update_ele_data` every 5 s. A reading older than 30 s is shown as stale; after a failure the next try waits 2, 4, 8 s and so on up to 60 s. Read-only: nothing is sent but WebSocket control frames (a pong, a close). Community firmware: recognized, named, not read. `/status` serves the same as the page, as JSON. **Passed on the V2** (his U1, 2026-11-26): the readings came back by themselves when the V2 returned (his screenshots: at 170 s off mains "could not be reached (OSError)", then reading again at 231.8 V). Polish for the next version: the summary box coloured by state, and the OSError sentence naming the cause (no route to the host, most likely) instead of the exception's class. **Still open on the V1:** Daniel's check sheet |
+| 2 | USB port as a Moonraker power device (story 2), `locked_while_printing: True` | Moonraker's `http` power type on the U1 | **Written as 0.0.4 (2026-11-26), gate green, not yet on a printer.** Two devices whatever the model (Mauricio's choice): `panda_pwr_usb_a` and `panda_pwr_usb_c`, both `type: http` against the service on 127.0.0.1:8098 (`GET /usb-a`, `POST /usb-a/on` and `/off`, the same for `usb-c`), `locked_while_printing: True`, `poll_interval: 10` (answered from the snapshot, the device is not asked). V2: the command goes over the open WebSocket as a partial `pwr_info` (`sw_usba` or `sw_usbc`, the form its own page sends); V1: `POST /set` with `usb=0|1` as a form, then one read. A switch counts only when a reading shows the new state within 5 s; otherwise 504 and Moonraker shows an error. On a V1, `usb_c` answers 409 (no such port). Through nginx the POSTs are guarded by Moonraker's `/access/user`. All commands are built in `usb_ports.py` from closed tables with no entry for the main output. **Not measured:** whether the V2 takes a command from a non-browser client (its page's form, so expected), whether a stock V1's `/set` wants this content type, and Moonraker's `http` type on the U1's Moonraker. **Passed when seen:** both V2 ports switched from Fluidd, a switch on the V2 itself showing in Fluidd within 10 s, switching refused while printing; a V1 by Daniel |
 | 2b | Story 5: readings kept for a chosen number of days, charts and gauges on the page, a JSON API (section 12) | Storage on the U1 without wearing its flash | Proposed 2026-11-26 (Mauricio). **After milestone 2, before 3** (his order, 2026-11-26); numbered 2b so the references to milestone 3 stay right |
 | 3 | Safe power-off after a print (story 3), off by default | The whole hazard of section 2, on hardware, many times | Not started |
 | Later | Energy per print (meter at start and at end, kept with the print's name); a Fluidd tile | | |
@@ -208,10 +209,12 @@ private repo's release assets). Licence: AGPL-3.0-or-later (Mauricio, 2026-11-24
   measured 2026-11-24: nothing listens on it on Mauricio's U1). It polls the PWR and
   Moonraker, serves the page, and runs story 3. Not a Klipper extra: a slow or hung HTTP call to a
   Wi-Fi gadget must never stall Klipper's reactor.
-- **nginx location** `/panda-pwr/`: page and `/health` unguarded; every POST (Cancel, settings) an
-  exact location behind a `panda-pwr-auth` subrequest to Moonraker's `/access/user`.
-- **Moonraker fragment** (milestone 2), rendered from the user's host. **V1 only** as written; on the
-  V2 it would point at our own service instead (section 4, milestone 2):
+- **nginx location** `/panda-pwr/`: page, `/status`, the USB states and `/health` unguarded; every
+  POST an exact location behind a `panda-pwr-auth` subrequest to Moonraker's `/access/user` (since
+  0.0.4: the four USB switches).
+- **Moonraker fragment** (milestone 2): **as shipped in 0.0.4** it is `files/moonraker/panda-pwr.cfg`,
+  two devices calling the service on loopback (section 4, milestone 2), placed as-is, no rendering.
+  The first sketch, below, called a V1 directly and is kept only as history:
 
   ```ini
   [power panda_pwr_usb]
@@ -272,6 +275,14 @@ never asked, not set up, unusable address, unreachable, a silent V2 reconnected,
 followed without a restart); stale readings; the page's escaping and units. The fake secrets are
 searched for in `/status`, the page, the log and the settings directory, and the device is checked
 to have received no text frame and only GETs.
+
+In 0.0.3 (84): the stale summary and the 30 s silence. In 0.0.4 (106): the commands (one USB key
+each, never the main output, the exact form the V2's page sends), switching end to end against a
+pretend V2 that answers commands as the real one does and a pretend stock V1 that takes `POST /set`
+(confirmed, not confirmed, a V1's missing USB-C, nothing switchable), the routes as Moonraker calls
+them, a sent text frame masked and short, the Moonraker fragment (two devices, locked while
+printing, every URL a served route on the declared port), the summary's colour, the no-route
+sentence. Mutation-proved: dropping one guarded nginx location, and mapping a port to `sw_power`.
 
 Still proposed for later milestones: a pretend Moonraker and an injected clock. For the V2 the pretend PWR is a small WebSocket server: the
 handshake on `/ws`, a first dump that carries fake secrets in `wifi`, `ap` and `ha`, pushes of
@@ -358,6 +369,14 @@ armed and cancelled with nothing plugged into the main output.
 - **Telling BIQU** that `panda-pwr` also supports the community firmware on the V1, before it ships
   that support, since the plugin carries their product's name under a sponsorship. Mauricio sees it
   as a chance to talk to BIQU about that firmware too.
+- **A daemon request for the B3 team (milestone 2):** the Moonraker fragment is fixed at install,
+  before the plugin knows the model, so a V1 shows a `usb_c` device that always errors. Mauricio
+  asked whether the render could be updated once the model is known. Not within the contract: the
+  daemon owns placed files and the Moonraker restart, and a service rewriting them would be a
+  plugin script. What would allow it: a `variants` `when` dimension over a user setting (the
+  daemon's variant engine today matches device facts only: adapter, firmware range, arch, board
+  class, kernel), with the plugin's page offering to set it from what it detected, or a daemon
+  call for a plugin to report a fact and have its placement re-resolved. For Lucio.
 - **The V2's countdown:** which `pwr_info` fields arm the cut, whether `sw_auto_power_off` cuts at
   zero, whether it survives a PWR reboot. Measured only with nothing on the main output.
 - **Stock V1, `/get_state`:** it gives the setup hotspot's password to anything on the LAN. The

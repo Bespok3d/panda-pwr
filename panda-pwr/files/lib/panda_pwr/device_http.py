@@ -12,6 +12,7 @@ never recorded, and its HTML page can never parse as a JSON object either way.
 
 from __future__ import annotations
 
+import errno
 import http.client
 import json
 import socket
@@ -23,6 +24,11 @@ from panda_pwr.settings import PwrAddress
 REQUEST_TIMEOUT_SECONDS = 5.0
 # The community firmware's catch-all page was 49,558 bytes; nothing we read is a tenth of that.
 MAXIMUM_ANSWER_BYTES = 65536
+
+
+# What a device that lost its power gives once the network forgets it (seen on 2026-11-26 as an
+# OSError with no better sentence).
+NO_ROUTE_ERRORS = frozenset({errno.EHOSTUNREACH, errno.ENETUNREACH, errno.EHOSTDOWN})
 
 
 class DeviceUnreachableError(Exception):
@@ -47,6 +53,24 @@ def get_json_object(address: PwrAddress, path: str) -> dict[str, Any] | None:
     return json_object_in(body)
 
 
+def post_form(address: PwrAddress, path: str, form: str) -> int:
+    """POST a form to the Panda PWR and return the status code. Used only for a V1's USB port."""
+    connection = http.client.HTTPConnection(
+        address.host, address.port, timeout=REQUEST_TIMEOUT_SECONDS
+    )
+    try:
+        connection.request(
+            "POST", path, body=form, headers={"Content-Type": "application/x-www-form-urlencoded"}
+        )
+        response = connection.getresponse()
+        response.read(MAXIMUM_ANSWER_BYTES)
+        return int(response.status)
+    except (OSError, http.client.HTTPException) as failure:
+        raise DeviceUnreachableError(why_unreachable(address, failure)) from failure
+    finally:
+        connection.close()
+
+
 def json_object_in(body: bytes) -> dict[str, Any] | None:
     try:
         parsed = json.loads(body)
@@ -60,11 +84,17 @@ def why_unreachable(address: PwrAddress, failure: BaseException) -> str:
     where = address.for_display()
     if isinstance(failure, socket.gaierror):
         return name_not_resolved(where)
+    return f"{where} {failure_reason(failure)}"
+
+
+def failure_reason(failure: BaseException) -> str:
     if isinstance(failure, ConnectionRefusedError):
-        return f"{where} refused the connection. Is that the Panda PWR's address?"
+        return "refused the connection. Is that the Panda PWR's address?"
     if isinstance(failure, TimeoutError):
-        return f"{where} did not answer within {REQUEST_TIMEOUT_SECONDS:.0f} seconds."
-    return f"{where} could not be reached ({type(failure).__name__})."
+        return f"did not answer within {REQUEST_TIMEOUT_SECONDS:.0f} seconds."
+    if isinstance(failure, OSError) and failure.errno in NO_ROUTE_ERRORS:
+        return "is not on the network right now (no route to it). Is it switched on?"
+    return f"could not be reached ({type(failure).__name__})."
 
 
 def name_not_resolved(where: str) -> str:

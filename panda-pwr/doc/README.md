@@ -7,19 +7,18 @@ power, measures what the printer draws, and has a USB port it can switch on and 
 
 ## What this version does
 
-**Version 0.0.2 shows your Panda PWR's live readings.** Its page, reachable from the Bespok3d app
+**Version 0.0.4 shows your Panda PWR's live readings and makes its USB ports switches in Fluidd
+and Mainsail.** Its page, reachable from the Bespok3d app
 and at `/panda-pwr/` on your printer, shows the voltage, current, power and energy used, and whether
 the printer's power and the USB ports are on. It refreshes every few seconds. A reading that has
 stopped arriving is marked as not current, and a Panda PWR that cannot be reached is said to be
 unreachable, with the reason.
 
-It only reads. Nothing in this version can switch anything.
-
 | Your Panda PWR | What you get |
 | --- | --- |
-| V2 | Live readings |
-| V1 on BIQU's own firmware | Live readings (tested against a pretend device so far) |
-| V1 on the community firmware | Recognized and named, not read yet |
+| V2 | Live readings; USB-A and USB-C as switches |
+| V1 on BIQU's own firmware | Live readings; its USB port as a switch (tested against a pretend device so far) |
+| V1 on the community firmware | Recognized and named, not read or switched yet |
 
 The plugin finds out which one you have by itself. The energy figure of a V1 is shown in kWh, which
 is still to be confirmed on a real V1.
@@ -35,10 +34,19 @@ is still to be confirmed on a real V1.
 Use the IP address, not a name ending in `.local`: many printers, the Snapmaker U1 among them,
 cannot look those up.
 
+## The USB switches
+
+In Fluidd and Mainsail's power section the Panda PWR's USB ports show as `panda_pwr_usb_a` and
+`panda_pwr_usb_c`. They cannot be switched while a print runs. A switch counts only once the Panda
+PWR reports the new state; if it does not, the switch shows an error. On a V1, `panda_pwr_usb_a` is
+its only USB port and `panda_pwr_usb_c` always shows an error: the V1 has no second port. A macro
+can switch them through Moonraker, for example
+`{action_call_remote_method("set_device_power", device="panda_pwr_usb_a", state="on")}`.
+
 ## What is coming
 
-1. The Panda PWR's USB ports as switches in Fluidd and Mainsail, so a light or a small accessory
-   can follow the printer.
+1. A history of the readings, kept for as many days as you choose, with charts, gauges and a JSON
+   API for tools such as Grafana.
 2. Switching the printer off at the wall after a print has finished and cooled down, if you turn it
    on.
 

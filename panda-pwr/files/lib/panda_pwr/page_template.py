@@ -25,12 +25,13 @@ PAGE_TEMPLATE = """<!DOCTYPE html>
 </head>
 <body>
 <h1>Panda PWR</h1>
-<p class="status">{summary}</p>
+<p class="{summary_class}">{summary}</p>
 {problem}
 {device}
 {readings}
-<p class="note">This page only reads your Panda PWR. Nothing here can switch your printer's power.
-It refreshes every {refresh_seconds} seconds.</p>
+<p class="note">This page only reads your Panda PWR. Its USB ports can be switched from Fluidd and
+Mainsail; nothing in this plugin can switch your printer's power. It refreshes every
+{refresh_seconds} seconds.</p>
 <p class="note">Version {version} is installed and running.
 <a href="status">Status as JSON</a> &middot; <a href="health">Health check</a></p>
 </body>

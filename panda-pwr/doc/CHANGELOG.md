@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.0.4
+
+Your Panda PWR's USB ports are now switches in Fluidd and Mainsail, named `panda_pwr_usb_a` and
+`panda_pwr_usb_c`, so a light or a small accessory can follow the printer, by hand or from a macro.
+Switching is locked while a print runs, and a switch only counts once the Panda PWR reports the new
+state; if it does not, Fluidd shows the device in error instead of guessing. On a V1, `usb_a` is its
+only USB port and `usb_c` shows as an error, because the V1 has no second port. There is still no
+switch for the printer's own power, and there never will be.
+
+Also: the box at the top of the page turns red when something is wrong, not only the details below
+it, and a Panda PWR that has dropped off the network is now said to be "not on the network right
+now" instead of a bare "OSError".
+
 ## 0.0.3
 
 When a Panda PWR stops sending readings, the page now says so at the top instead of still saying
