@@ -5,8 +5,10 @@ claim is marked **read** (BIQU's docs and repo, Moonraker's docs), **measured** 
 a printer, with the date) or **proposed**. Update it in the same change as the code it describes.
 Rule Zero applies.
 
-**State (end of 2026-11-24): 0.0.1 written (milestone 0), committed and pushed (`a49320f`). Not yet
-installed on a printer. Nothing measured on a Panda PWR yet.**
+**State (2026-11-26): 0.0.1 (milestone 0) is installed on Mauricio's U1 and its health check
+answers. The V2 was measured on 2026-11-26 (section 3.2): it does NOT speak the V1's documented HTTP
+API. It speaks a JSON protocol over a WebSocket, which the U1 reaches. Milestone 1 is planned on that
+(section 4) and not started. The V1 is still read only, never measured.**
 
 ## 1. What it is
 
@@ -41,6 +43,8 @@ runs kills Klipper, Moonraker and the Bespok3d daemon mid-write and risks the U1
 
 ## 3. How it talks to the Panda PWR
 
+### 3.1 The V1 (read, never measured)
+
 Read (BIQU's `pwr_api.md` in `bigtreetech/PandaPWR`, written for V1):
 
 | Call | What it does |
@@ -50,19 +54,78 @@ Read (BIQU's `pwr_api.md` in `bigtreetech/PandaPWR`, written for V1):
 | `GET http://<pwr>/get_power` | The same values in a binary frame with a CRC16. Not used |
 
 - **No authentication** on the device: anything on the LAN can switch it. The store page says so.
-- **V2 is inferred, not confirmed** to answer the same calls (a newer firmware line in the same repo
-  keeps them). Check 1 in section 9 settles it. If V2 differs, one `select` setting picks the model;
-  if not, no setting.
+- ~~V2 is inferred to answer the same calls~~: **wrong, measured 2026-11-26** (3.2). Daniel's V1
+  has not been measured; until it is, the V1 column is BIQU's word only.
 - `factory=1` and `reset_usage=1` are never sent by the plugin (destructive). `power=0` is never sent
   (section 2). `power=1` is not needed (if the printer is running, it is on).
+
+### 3.2 The V2 (measured 2026-11-26 on Mauricio's V2, firmware V1.0.0, API version 4)
+
+Measured from the Mac and from the U1, with the V2 first on USB alone, then on its setup hotspot, then
+on his Wi-Fi, then on mains with nothing on its output. Details and the raw notes are in Bespok3d
+handoff file 20 (2026-11-26 sections). No real address, serial or credential is copied here.
+
+**The hardware.** ESP32-C3 (QFN32, revision 1.1, 4 MB flash in the package) behind a WCH CH340-family
+USB-serial bridge (USB 1a86:7522) on its USB-C port; macOS needs WCH's own driver for it. Secure Boot
+and Flash Encryption are **off** and no key is burned: a full flash read gives the plain image. A
+verified backup of his unit's stock flash exists, private, outside every repo (it holds his Wi-Fi
+credentials). Partitions: `nvs`, `otadata`, `app0` and `app1` of 1.9 MB each (OTA), `spiffs` 64 kB.
+The running app is BIQU's `panda_pwr` on ESP-IDF 5.3.5, built 2026-10-12.
+
+**Not the V1's API.** `GET /update_ele_data` answers 302 (the setup portal's redirect); no `/set`
+in the firmware's strings.
+
+**HTTP, no login needed (High Security off, the default):**
+
+| Call | What it answers |
+| --- | --- |
+| `GET /device-info` | JSON `uuid`, `device_type` (`urn:bigtree-tech-com:device:PandaPWRV2:1`), `model` (`PandaPWRV2`), `sn`, `mac`, `fw_version`, `api_version` |
+| `GET /auth/status` | JSON with `enabled` (High Security on or off), `authenticated`, `password_min` 8, `password_max` 64, `language`, `session_id`, `channel_ready` |
+
+Other paths in the firmware, not tried: `/login`, `/auth/web_challenge`, `/auth/config`,
+`/auth/challenge`, `/pairing/challenge`, `/bind_confirm`, `/unbind` (Panda Touch pairing, signed),
+`/get_power`, `/cmd`, `/ota`, `/generate_204`.
+
+**The WebSocket, `ws://<pwr>/ws`, which the device's own page uses.** No Origin check and no login
+for a plain client (measured: Python's standard library, from the Mac and from the U1).
+
+- On connect the V2 sends **one full state dump**, top-level keys `wifi`, `sta`, `ap`, `printer`,
+  `settings`, `ha`, `pwr_info`. **That dump carries the Wi-Fi password in plain text** (`wifi`), the
+  setup hotspot's password (`ap`), the MQTT broker's password field (`ha`) and the Bambu printers it
+  found on the LAN (`printer`). The plugin keeps `pwr_info` and `settings.fw_version` from it and
+  drops the rest at once, never logged, stored or shown (a rule for milestone 1, with a test).
+- After that, **on mains, `pwr_info` alone arrives unasked every 4 to 12 s** (measured over 60 s).
+  Off mains nothing arrived in 40 s.
+- `pwr_info`: `sw_power` (the main output), `sw_usba`, `sw_usbc`, `sw_power_off_when_fire`,
+  `sw_power_off_finished`, `countdown_config`, `sw_auto_power_off` (0 or 1 each); `voltage` (V),
+  `current` (A), `power` (W), `eng_usage` (kWh); `countdown_target_s` (1800 by default),
+  `countdown_current_s`. Measured with no load: about 231 V, 0.0028 A, 0.17 W (the meter's floor).
+- **A command is a partial `pwr_info`**: the page sends `{"pwr_info":{"sw_usba":0}}` to switch USB-A
+  off and `1` to switch it on; the V2 answers with the whole `pwr_info`. A press on the device shows
+  up in the pushes (at once or at the next regular one, not known).
+- **By the same shape, `{"pwr_info":{"sw_power":0}}` would cut the main output.** The plugin never
+  sends `sw_power` 0 (section 2). Which countdown fields arm the V2's own power-off, and how, is not
+  known yet (section 5 is written for the V1's calls).
+
+**Its own features** (the page and the firmware's strings): a High Security switch (a password and a
+login session for the page's controls and firmware updates); **a firmware update by uploading a
+`.bin` from the page**, open to anything on the LAN while High Security is off; a factory reset;
+SSDP discovery on 239.255.255.250 port **2022**; a Home Assistant MQTT client ("Bind a Broker": IP,
+port, user, password; discovery topics `homeassistant/...`, commands like
+`{"sequence_id":"0","command":"set.panda_pwr_v2","data":{"usba":true}}`); a Bambu MQTT client that
+follows a bound Bambu printer's `gcode_state` for "power off after printing"; a host name, default
+`PandaPWRV2`, announced as `PandaPWRV2.local`.
+
+**From the U1 (measured):** `GET /device-info` by address answers 200; **`PandaPWRV2.local` does not
+resolve on the U1.** The U1's system Python runs a standard-library WebSocket client as it is.
 
 ## 4. Scope by milestone
 
 | Milestone | What | Proves | State |
 | --- | --- | --- | --- |
 | 0 | Installs; a supervised service serves `/panda-pwr/` and `/panda-pwr/health`; nothing talks to the PWR | The plugin's plumbing on a U1 | Written as 0.0.1. **Installed on Mauricio's U1 by 2026-11-25 (measured, his paste): `/panda-pwr/health` answered `{"service": "panda-pwr", "version": "0.0.1", "status": "ok"}`.** Not yet reported: the page's installed sentence, the service back after a power cycle, an uninstall that leaves nothing. Passed when those three are seen |
-| 1 | The page shows live readings (story 1), refreshed every few seconds; "PWR not reachable" said plainly | The API on V1 and V2, from the printer's network | Not started |
-| 2 | USB port as a Moonraker power device (story 2), `locked_while_printing: True` | Moonraker's `http` power type on the U1 | Not started |
+| 1 | The page shows live readings (story 1) as the PWR pushes them; "PWR not reachable" and a stale reading said plainly | The V2's WebSocket from the printer's network | Not started. **Planned on 3.2 (proposed, 2026-11-26):** one long-lived connection to `/ws`; from the first message keep `pwr_info` and the firmware version, drop the rest at once; take the pushes; a reading older than about 30 s shown as stale; reconnect with a growing wait; read-only, nothing sent. The V2 is told apart by `GET /device-info`. The V1 (HTTP, 3.1) after Daniel's check, or in a later version |
+| 2 | USB port as a Moonraker power device (story 2), `locked_while_printing: True` | Moonraker's `http` power type on the U1 | Not started. On the V2 there are two USB ports (A and C), and Moonraker's `http` type cannot speak WebSocket, so the device would point at our own service on loopback, which sends `sw_usba` or `sw_usbc` (proposed) |
 | 3 | Safe power-off after a print (story 3), off by default | The whole hazard of section 2, on hardware, many times | Not started |
 | Later | Energy per print (meter at start and at end, kept with the print's name); a Fluidd tile | | |
 
@@ -70,6 +133,11 @@ Milestone 3 is the only one with risk; it gets its own checks (section 9) and a 
 period.
 
 ## 5. Safe power-off after a print (milestone 3), step by step (proposed)
+
+Written for the V1's calls (3.1). On the V2 the countdown is `countdown_config`,
+`countdown_target_s`, `countdown_current_s` and `sw_auto_power_off` in `pwr_info` (3.2); how to arm
+and verify it there is not known, and steps 4 to 6 are to be rewritten once it is measured, with
+nothing plugged into the main output.
 
 1. **Only a transition the service saw itself counts.** `print_stats.state` going from `printing` to
    `complete` (and, if the user opted in, to `cancelled` or `error`) while the service was running and
@@ -107,7 +175,8 @@ private repo's release assets). Licence: AGPL-3.0-or-later (Mauricio, 2026-11-24
   Wi-Fi gadget must never stall Klipper's reactor.
 - **nginx location** `/panda-pwr/`: page and `/health` unguarded; every POST (Cancel, settings) an
   exact location behind a `panda-pwr-auth` subrequest to Moonraker's `/access/user`.
-- **Moonraker fragment** (milestone 2), rendered from the user's host:
+- **Moonraker fragment** (milestone 2), rendered from the user's host. **V1 only** as written; on the
+  V2 it would point at our own service instead (section 4, milestone 2):
 
   ```ini
   [power panda_pwr_usb]
@@ -143,7 +212,7 @@ private repo's release assets). Licence: AGPL-3.0-or-later (Mauricio, 2026-11-24
 
 | Key | Type | Default | Notes |
 | --- | --- | --- | --- |
-| `PANDA_PWR_HOST` | `address` | none, required | IP or `.local` name; the page says to reserve the IP in the router |
+| `PANDA_PWR_HOST` | `address` | none, required | An IP address. **A `.local` name does not resolve on the U1** (measured 2026-11-26), so the page asks for the address and says to reserve it in the router |
 | `POWER_OFF_AFTER_PRINT` | `toggle` | off | Story 3 |
 | `POWER_OFF_ALSO_AFTER_FAILED` | `toggle` | off | Also after `cancelled` and `error` (some want to inspect a failed print) |
 | `POWER_OFF_GRACE_MINUTES` | `number` | 5 | |
@@ -156,18 +225,40 @@ In 0.0.1 (30 tests, `panda-pwr/tests/`): the manifest promises, the forbidden de
 every shipped file, the page (no absolute path, no form-property names, escaping), and the running
 service (routes, a POST body that does not poison the next request, a clean stop on SIGTERM).
 
-From milestone 1 on, against stand-ins, no device and no printer: a pretend Panda PWR (a tiny HTTP server on loopback
-answering `/set` and `/update_ele_data`, able to refuse, hang or answer oddly), a pretend Moonraker,
-an injected clock.
+From milestone 1 on, against stand-ins, no device and no printer: a pretend Panda PWR on loopback,
+a pretend Moonraker, an injected clock. For the V2 the pretend PWR is a small WebSocket server: the
+handshake on `/ws`, a first dump that carries fake secrets in `wifi`, `ap` and `ha`, pushes of
+`pwr_info`, a ping, a close, a hang, a refusal. (One like it, standard library only, was used on
+2026-11-26 to test `ws-peek.py`, the read-only listener in `b3_shared/biqu/panda-pwr-v2/`.) For the
+V1, a tiny HTTP server answering `/set` and `/update_ele_data`, able to refuse, hang or answer oddly.
+
+- The secrets of the first dump never reach a log, a file, the page or `/status`: the fake values
+  are searched for in all of them.
 
 - Manifest tests (the handoff's list), plus: no route or macro ever sends `power=0`, `factory=1` or
-  `reset_usage=1`.
+  `reset_usage`; **for the V2 (in the test since 2026-11-26)** `sw_power` set to 0 or false and
+  `factory_reset`. Still proposed: a test against any write to the V2's `wifi`, `ap`, `ha` or
+  `printer` keys, once the plugin writes anything at all.
 - Story 3 as data, one test per outcome: a `complete` seen at start-up does nothing; Cancel aborts;
   a new print in the grace period aborts; hot heaters wait and then give up; arming refused stops
   before shutdown; shutdown refused disarms; the PWR unreachable at any step means stay on.
 - The Moonraker fragment renders with the host and nothing else; no `$` left unrendered.
 
 ## 9. Checks before code (read-only; Mauricio runs them, one per block)
+
+**Results of 2026-11-26 (measured on the V2):** check 1, no (302; it speaks the WebSocket of 3.2
+instead); check 2, the U1 reaches the V2 by address (200 on `/device-info`), not by `.local` name;
+checks 2b and 3 not run; check 4, firmware V1.0.0 on its Settings page, rating not seen yet.
+
+Still to run, read-only unless said:
+
+- Daniel's V1: check 1 below, and `GET /device-info` (expected: not there).
+- The V2 on mains with nothing on its output: which button was pressed besides A-1 and C-1 on
+  2026-11-26 (`sw_power` stayed 1 in every push), and whether a press is pushed at once or at the
+  next push (note the press times).
+- Whether High Security on closes `/ws` and `/device-info` to a client with no login (changes a
+  setting: his call).
+- The V2's rating against the U1's peak draw (check 4).
 
 1. Does the V2 speak the documented API? From the Mac (replace the address):
 
@@ -200,7 +291,22 @@ armed and cancelled with nothing plugged into the main output.
 
 ## 10. Open questions
 
-- V2 vs V1 API (check 1). V2's rating (check 4).
+- ~~V2 vs V1 API (check 1)~~: answered 2026-11-26, they differ (3.2). V2's rating (check 4).
+- **V1 and V2 in one plugin:** tell them apart by `GET /device-info` (answers on the V2) or by a
+  `select` setting. Proposed: by `/device-info`, so nobody has to know which one they have.
+- **The V2's countdown:** which `pwr_info` fields arm the cut, whether `sw_auto_power_off` cuts at
+  zero, whether it survives a PWR reboot. Measured only with nothing on the main output.
+- **The security of the V2's open page:** the Wi-Fi password in the WebSocket's first message, and
+  firmware upload from the page, both open to the LAN while High Security is off. Tell BIQU (the
+  thank-you message in handoff file 19 is still unsent). If the plugin is to work with High
+  Security on, it needs the login (a salted challenge, a proof, a session cookie; not studied).
+- **Other routes on the V2, not chosen:** its Home Assistant MQTT client (needs a broker the PWR
+  connects to), and the Bambu MQTT client (emulating a Bambu printer on the U1, the last resort).
+- **A standard-library WebSocket client** is needed here and by Layer Intervalometer's open question
+  7. With a third user it goes into `lib_bespok3d`; with two, each keeps its own (rule of three).
+- ~~`CLAUDE.md` V1-only~~: updated on 2026-11-26 at Mauricio's word ("It was never supposed to be
+  V1 only"): both models, the V2's forbidden requests, the first message's secrets. The forbidden
+  list test (`test_manifest.py`) now holds the V2's forms too, with tests of the patterns themselves.
 - Exact countdown semantics: does `auto_poweroff=1` cut at zero, does a running countdown survive a
   PWR reboot, does `countdown_ctl=0` always cancel it.
 - Does the V2's own Bambu-linked "power off after printing" stay inert with no Bambu printer bound?

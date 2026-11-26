@@ -11,7 +11,8 @@ signed `.b3` packages that the Bespok3d desktop app installs through a daemon on
 
 **0.0.1, milestone 0, `experiment`.** The plugin installs a small service that serves a page at
 `/panda-pwr/` and a health check at `/panda-pwr/health`. It does not talk to the Panda PWR yet.
-Not yet installed on a printer. The plan, milestone by milestone, is [DESIGN.md](DESIGN.md).
+Installed on a Snapmaker U1, where its health check answers. The plan, milestone by milestone, is
+[DESIGN.md](DESIGN.md), with what the V1 and the V2 each speak in its section 3.
 
 ## Layout
 

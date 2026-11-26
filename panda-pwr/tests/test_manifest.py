@@ -43,8 +43,15 @@ UNSHIPPABLE_SUFFIXES = frozenset({".pyc", ".pyo", ".orig", ".rej"})
 
 # The hazard that shapes this plugin (DESIGN.md section 2): the Panda PWR powers the printer's own
 # computer. Nothing shipped may ever ask it to switch the main output off, reset itself, or wipe its
-# energy count. Checked on every shipped text file, so a later feature cannot add one by accident.
-FORBIDDEN_DEVICE_REQUESTS = ("power=0", "factory=1", "reset_usage=1")
+# energy count, on the V1 (form requests) or the V2 (JSON over its WebSocket, DESIGN.md 3.2).
+# Checked on every shipped text file, so a later feature cannot add one by accident.
+FORBIDDEN_DEVICE_REQUESTS = {
+    "V1 main output off": re.compile(r"power=0"),
+    "V1 factory reset": re.compile(r"factory=1"),
+    "energy count wiped (V1 and V2)": re.compile(r"reset_usage"),
+    "V2 main output off": re.compile(r"\bsw_power[\"']?\s*[:=]\s*(0|False|false)\b"),
+    "V2 factory reset": re.compile(r"factory_reset"),
+}
 
 
 def nginx_block(location_header: str) -> str:
@@ -109,14 +116,41 @@ def test_nothing_that_should_not_ship_is_under_files() -> None:
     assert strays == []
 
 
+def forbidden_requests_in(text: str) -> list[str]:
+    return [what for what, pattern in FORBIDDEN_DEVICE_REQUESTS.items() if pattern.search(text)]
+
+
 def test_nothing_shipped_asks_the_panda_pwr_to_cut_power_or_reset() -> None:
     offenders = [
-        f"{path.relative_to(PLUGIN_ROOT)}: {request}"
+        f"{path.relative_to(PLUGIN_ROOT)}: {what}"
         for path in shipped_files()
-        for request in FORBIDDEN_DEVICE_REQUESTS
-        if request in path.read_text(encoding="utf-8", errors="ignore")
+        for what in forbidden_requests_in(path.read_text(encoding="utf-8", errors="ignore"))
     ]
     assert offenders == []
+
+
+def test_the_forbidden_list_catches_each_model_s_way_of_asking() -> None:
+    caught = {
+        '{"pwr_info":{"sw_power":0}}': ["V2 main output off"],
+        "{'pwr_info': {'sw_power': False}}": ["V2 main output off"],
+        "sw_power=0": ["V1 main output off", "V2 main output off"],
+        '{"command":"set.factory_reset"}': ["V2 factory reset"],
+        '{"pwr_info":{"reset_usage":1}}': ["energy count wiped (V1 and V2)"],
+        "power=0&usb=1": ["V1 main output off"],
+    }
+    for request, expected in caught.items():
+        assert forbidden_requests_in(request) == expected, request
+
+
+def test_the_forbidden_list_leaves_harmless_requests_alone() -> None:
+    harmless = (
+        '{"pwr_info":{"sw_usba":0}}',
+        '{"pwr_info":{"sw_power":1}}',
+        "usb=0",
+        "sw_power_off_finished",
+    )
+    for request in harmless:
+        assert forbidden_requests_in(request) == [], request
 
 
 def test_every_placed_class_carries_its_permission() -> None:

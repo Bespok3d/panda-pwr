@@ -11,10 +11,13 @@ If you are a non-Claude tool, `AGENTS.md` points you here.
 
 ## What this repo ships
 
-A plugin for BIQU's **Panda PWR** smart power controller (V1 and V2): the mains switch with an
-energy meter and a switchable USB port that sits between the wall and the printer. A small
-supervised Python service, standard library only, reads the Panda PWR over the LAN through the HTTP
-interface BIQU documents, and shows it in the printer's web interface. The plan, milestone by
+A plugin for BIQU's **Panda PWR** smart power controller, **V1 and V2 alike**: the mains switch with
+an energy meter and switchable USB that sits between the wall and the printer. A small supervised
+Python service, standard library only, reads the Panda PWR over the LAN and shows it in the printer's
+web interface. The two models speak differently: the V1 the HTTP interface BIQU documents (read,
+never measured yet), the V2 JSON over a WebSocket at `/ws` (measured on 2026-11-26; `DESIGN.md`
+section 3 has both). Neither is the "real" one: the plugin supports both, and a change for one model
+says what it does on the other. The plan, milestone by
 milestone and with every claim marked measured, read or proposed, is `DESIGN.md`. Read it before
 changing anything.
 
@@ -22,9 +25,14 @@ changing anything.
 Cutting its main output while the printer runs kills Klipper, Moonraker and the Bespok3d daemon
 mid-write and can damage the printer's storage. So:
 
-- Nothing in this repo ever sends `power=0`, `factory=1` or `reset_usage=1` to the device, and the
-  main output is never registered as a Moonraker power device or given an "off" button anywhere. A
-  test enforces the first part over every shipped file.
+- Nothing in this repo ever asks the device to cut the main output, reset itself or wipe its energy
+  count: on the V1 `power=0`, `factory=1`, `reset_usage=1`; on the V2 `sw_power` set to 0,
+  `set.factory_reset`, `reset_usage`. Nor does it ever write the V2's Wi-Fi, hotspot, broker or
+  printer settings. The main output is never registered as a Moonraker power device or given an
+  "off" button anywhere. A test enforces the forbidden requests over every shipped file.
+- **The V2's first WebSocket message carries the user's Wi-Fi password in plain text** (and other
+  credentials). The plugin keeps only the readings from it and drops the rest at once: never logged,
+  stored, shown or served. A test holds this with fake secrets.
 - The only path to "off" is the opt-in power-off after a print in `DESIGN.md` section 5: the
   device's own countdown is armed and verified first, the printer's OS is shut down cleanly, and the
   device cuts mains after the host is down.
@@ -108,7 +116,8 @@ path, a raw shell command, or a setup script that runs on the printer. The daemo
   `Co-Authored-By`, no "Generated with" footer, in commits, PRs, files or text handed over to paste.
   This file already says the repo is worked on with AI assistance.
 - **Never touch a live printer or a live Panda PWR without explicit per-action authorization.**
-  Read-only diagnosis (`GET /update_ele_data`, Moonraker reads) is fine. Anything that switches,
+  Read-only diagnosis (on the V1 `GET /update_ele_data`; on the V2 `GET /device-info` and listening
+  on `/ws` without writing; Moonraker reads) is fine. Anything that switches,
   arms a countdown or shuts something down is proposed, and the maintainer runs it. Never test the
   main output with a printer plugged into it.
 - **Performance numbers come from the printer**, never from a development machine.

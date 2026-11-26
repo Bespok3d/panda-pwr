@@ -29,7 +29,8 @@ afterwards. If anything about that is in doubt, the printer stays on.
 
 ## Good to know
 
-- The Panda PWR's own web interface has no password. Anything on your network can switch it. Keep
+- Out of the box the Panda PWR's own web interface has no password: anything on your network can
+  switch it. The V1 has no way to add one; the V2 has a "High Security" switch in its Settings. Keep
   it on a network you trust.
 - This is an `experiment` release: expect it to change.
 
