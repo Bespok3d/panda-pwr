@@ -22,6 +22,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 from urllib.parse import urlsplit
 
+from panda_pwr.history_recorder import HistoryRecorder
+from panda_pwr.history_routes import HISTORY_GET_ROUTES
 from panda_pwr.monitor import PwrMonitor
 from panda_pwr.page import render_status_page
 from panda_pwr.service_identity import SERVICE_NAME, SERVICE_VERSION
@@ -39,9 +41,15 @@ MAXIMUM_BODY_BYTES = 4096
 class PandaPwrServer(ThreadingHTTPServer):
     """The web server, holding the monitor whose snapshot every page and status is built from."""
 
-    def __init__(self, bind_address: tuple[str, int], monitor: PwrMonitor) -> None:
+    def __init__(
+        self,
+        bind_address: tuple[str, int],
+        monitor: PwrMonitor,
+        recorder: HistoryRecorder | None = None,
+    ) -> None:
         super().__init__(bind_address, PandaPwrRequestHandler)
         self.monitor = monitor
+        self.recorder = recorder
 
 
 class PandaPwrRequestHandler(BaseHTTPRequestHandler):
@@ -79,7 +87,14 @@ class PandaPwrRequestHandler(BaseHTTPRequestHandler):
         self._respond(status, JSON_CONTENT_TYPE, json.dumps(payload).encode("utf-8"))
 
     def current_status(self) -> dict[str, Any]:
-        return status_document(self.server.monitor.snapshot(), time.monotonic())
+        status = status_document(self.server.monitor.snapshot(), time.monotonic())
+        recorder = self.server.recorder
+        if recorder is not None:
+            status["history"] = recorder.history_document_summary()
+        return status
+
+    def respond_text(self, content_type: str, text: str) -> None:
+        self._respond(HTTPStatus.OK, content_type, text.encode("utf-8"))
 
     def respond_html(self, page: str) -> None:
         self._respond(HTTPStatus.OK, HTML_CONTENT_TYPE, page.encode("utf-8"))
@@ -120,12 +135,15 @@ GET_ROUTES: dict[str, Route] = {
     "/health": serve_health,
     "/status": serve_status,
     **USB_GET_ROUTES,
+    **HISTORY_GET_ROUTES,
 }
 
 POST_ROUTES: dict[str, Route] = {**USB_POST_ROUTES}
 
 
-def build_server(bind_address: str, port: int, monitor: PwrMonitor) -> PandaPwrServer:
-    server = PandaPwrServer((bind_address, port), monitor)
+def build_server(
+    bind_address: str, port: int, monitor: PwrMonitor, recorder: HistoryRecorder | None = None
+) -> PandaPwrServer:
+    server = PandaPwrServer((bind_address, port), monitor, recorder)
     server.daemon_threads = True
     return server

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import logging
 import threading
+from collections.abc import Callable
 from pathlib import Path
 
 from panda_pwr.firmware import DetectedFirmware, FirmwareFamily, detect_firmware
@@ -42,8 +43,14 @@ def wait_before_following_again(failures_in_a_row: int) -> float:
 
 
 class PwrMonitor:
-    def __init__(self, settings_path: Path | None, timing: ReaderTiming | None = None) -> None:
+    def __init__(
+        self,
+        settings_path: Path | None,
+        timing: ReaderTiming | None = None,
+        on_reading: Callable[[PowerReading], None] | None = None,
+    ) -> None:
         self._settings_path = settings_path
+        self._on_reading = on_reading
         self.timing = timing or ReaderTiming()
         self.store = SnapshotStore()
         self._stopping = threading.Event()
@@ -116,6 +123,8 @@ class PwrMonitor:
     def take_reading(self, reading: PowerReading) -> None:
         self._readings_this_time += 1
         self._update(state=ConnectionState.READING, reading=reading, problem=None)
+        if self._on_reading is not None:
+            self._on_reading(reading)
 
     def take_firmware_version(self, version: str) -> None:
         firmware = self.snapshot().firmware

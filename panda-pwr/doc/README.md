@@ -7,8 +7,8 @@ power, measures what the printer draws, and has a USB port it can switch on and 
 
 ## What this version does
 
-**Version 0.0.4 shows your Panda PWR's live readings and makes its USB ports switches in Fluidd
-and Mainsail.** Its page, reachable from the Bespok3d app
+**Version 0.0.8 shows your Panda PWR's live readings, keeps their history, and makes its USB ports
+switches in Fluidd and Mainsail.** Its page, reachable from the Bespok3d app
 and at `/panda-pwr/` on your printer, shows the voltage, current, power and energy used, and whether
 the printer's power and the USB ports are on. It refreshes every few seconds. A reading that has
 stopped arriving is marked as not current, and a Panda PWR that cannot be reached is said to be
@@ -43,10 +43,26 @@ its only USB port and `panda_pwr_usb_c` always shows an error: the V1 has no sec
 can switch them through Moonraker, for example
 `{action_call_remote_method("set_device_power", device="panda_pwr_usb_a", state="on")}`.
 
+## The history
+
+The readings are kept on the printer, one row a minute (the lowest, average and highest voltage,
+current and power, the energy counter, and the switches), for 7 days unless you set **Days of
+history** to something else; 0 keeps none. They are written every five minutes rather than on
+every reading, to spare the printer's storage, so a power cut can lose the last few minutes.
+
+- `http://<printer>/panda-pwr/history` answers JSON. By default the last 24 hours, a row a minute;
+  `from` and `to` take Unix seconds or ISO times, `step` takes seconds. Each row says how much
+  energy was used in it; a reset of the Panda PWR's own energy counter is not counted as negative
+  use. Grafana reads it through its Infinity plugin.
+- `http://<printer>/panda-pwr/metrics` gives the live reading in Prometheus' format, for the many
+  Grafana setups that scrape Prometheus. A reading that is not current is left out, so graphs show
+  a gap rather than an old value.
+
+The history stays on the printer if you uninstall the plugin.
+
 ## What is coming
 
-1. A history of the readings, kept for as many days as you choose, with charts, gauges and a JSON
-   API for tools such as Grafana.
+1. Charts and gauges of the readings on this page.
 2. Switching the printer off at the wall after a print has finished and cooled down, if you turn it
    on.
 

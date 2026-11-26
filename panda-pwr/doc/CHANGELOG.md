@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.0.8
+
+The readings are now kept: one row a minute with the lowest, average and highest voltage, current
+and power, the energy counter and the switches, for 7 days unless you choose otherwise with the new
+**Days of history** setting (0 keeps none). They are written to the printer's storage every five
+minutes rather than on every reading, to spare its flash. Two new addresses serve them:
+
+- `/panda-pwr/history`: the rows as JSON, for any period (`from` and `to` as Unix seconds or ISO
+  times, `step` in seconds), with the energy used in each step. A reset of the Panda PWR's energy
+  counter is not counted as negative use. Grafana reads it through its Infinity plugin.
+- `/panda-pwr/metrics`: the live reading in Prometheus' format, which most Grafana setups scrape.
+
+Charts and gauges on the page come next. The history stays on the printer if you uninstall the
+plugin.
+
 ## 0.0.7
 
 Switching a USB port from Fluidd or Mainsail failed with "Error Setting Device Status": Moonraker

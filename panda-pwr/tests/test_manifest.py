@@ -224,3 +224,10 @@ def test_no_location_name_collides_with_another_plugin() -> None:
 def test_every_config_key_is_also_a_declared_variable() -> None:
     declared = {variable["name"] for variable in MANIFEST["requires"]["variables"]}
     assert {entry["key"] for entry in MANIFEST.get("config", [])} == declared
+
+
+def test_the_history_lives_in_the_plugin_s_declared_data_directory() -> None:
+    # The daemon creates $BESPOK3D/var/lib/<name> for each `install.data` name, and keeps it.
+    database = SERVICE_ARGS[SERVICE_ARGS.index("--history-database") + 1]
+    assert MANIFEST["install"]["data"] == ["panda-pwr"]
+    assert database.startswith("$BESPOK3D/var/lib/panda-pwr/")

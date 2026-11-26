@@ -29,6 +29,7 @@ PAGE_TEMPLATE = """<!DOCTYPE html>
 {problem}
 {device}
 {readings}
+{history}
 <p class="note">This page only reads your Panda PWR. Its USB ports can be switched from Fluidd and
 Mainsail; nothing in this plugin can switch your printer's power. It refreshes every
 {refresh_seconds} seconds.</p>

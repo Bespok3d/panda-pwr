@@ -19,6 +19,7 @@ from http.server import ThreadingHTTPServer
 from pathlib import Path
 from types import FrameType
 
+from panda_pwr.history_recorder import HistoryRecorder
 from panda_pwr.monitor import PwrMonitor
 from panda_pwr.server import build_server
 from panda_pwr.service_identity import SERVICE_NAME, SERVICE_VERSION
@@ -38,7 +39,17 @@ def build_argument_parser() -> argparse.ArgumentParser:
         default=None,
         help="the daemon's user_vars.json for this plugin, read again on every use",
     )
+    parser.add_argument(
+        "--history-database",
+        type=Path,
+        default=None,
+        help="where the minute rows of the readings are kept; none: no history",
+    )
     return parser
+
+
+def history_recorder(database: Path | None, settings: Path | None) -> HistoryRecorder | None:
+    return None if database is None else HistoryRecorder(database, settings)
 
 
 def stop_on_termination(server: ThreadingHTTPServer, monitor: PwrMonitor) -> None:
@@ -56,8 +67,9 @@ def main(arguments: list[str]) -> int:
     logging.basicConfig(
         stream=sys.stdout, level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s"
     )
-    monitor = PwrMonitor(options.settings)
-    server = build_server(options.bind, options.port, monitor)
+    recorder = history_recorder(options.history_database, options.settings)
+    monitor = PwrMonitor(options.settings, on_reading=recorder.add if recorder else None)
+    server = build_server(options.bind, options.port, monitor, recorder)
     stop_on_termination(server, monitor)
     threading.Thread(target=monitor.run, name="panda-pwr-monitor", daemon=True).start()
     bound_address, bound_port = server.server_address[:2]
@@ -66,5 +78,7 @@ def main(arguments: list[str]) -> int:
         server.serve_forever()
     finally:
         server.server_close()
+        if recorder is not None:
+            recorder.flush()
     _log.info("stopped")
     return 0

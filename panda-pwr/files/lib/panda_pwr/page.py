@@ -29,7 +29,21 @@ def render_status_page(version: str, status: dict[str, Any]) -> str:
         problem=paragraph("problem", status.get("problem")),
         device=device_paragraph(status),
         readings=readings_section(status.get("reading")),
+        history=history_section(status.get("history")),
     )
+
+
+def history_section(history: dict[str, Any] | None) -> str:
+    if history is None:
+        return ""
+    days = int(history["days"])
+    kept = (
+        f"Readings are kept for {days} days, one row a minute: "
+        '<a href="history">as JSON</a> &middot; <a href="metrics">for Prometheus</a>.'
+        if days > 0
+        else "No readings are kept: the days of history are set to 0."
+    )
+    return paragraph("problem", history.get("problem")) + f'<p class="note">{kept}</p>'
 
 
 def summary_class(status: dict[str, Any]) -> str:

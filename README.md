@@ -9,11 +9,11 @@ signed `.b3` packages that the Bespok3d desktop app installs through a daemon on
 
 ## Status
 
-**0.0.4, milestone 2, `experiment`.** The plugin's page at `/panda-pwr/` shows the Panda PWR's live
-readings (a V2 over its WebSocket, a V1 on BIQU's firmware over HTTP; seen on a Snapmaker U1 with a
-V2 since 0.0.2), and its USB ports are Moonraker power devices, switches in Fluidd and Mainsail.
-0.0.4 is written and gated, not yet installed. A V1 on the community firmware is recognized, not
-read yet. The plan, milestone by milestone, is [DESIGN.md](DESIGN.md), with
+**0.0.8, milestone 2b, `experiment`.** The plugin's page at `/panda-pwr/` shows the Panda PWR's
+live readings (a V2 over its WebSocket, a V1 on BIQU's firmware over HTTP; seen on a Snapmaker U1
+with a V2 since 0.0.2); its USB ports are switches in Fluidd and Mainsail (seen working on the V2
+since 0.0.7); and 0.0.8 keeps a minute-by-minute history with a JSON API and Prometheus metrics,
+written and gated, not yet installed. A V1 on the community firmware is recognized, not read yet. The plan, milestone by milestone, is [DESIGN.md](DESIGN.md), with
 what each firmware speaks in its section 3.
 
 ## Layout
