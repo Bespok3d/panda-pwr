@@ -7,8 +7,8 @@ power, measures what the printer draws, and has a USB port it can switch on and 
 
 ## What this version does
 
-**Version 0.0.8 shows your Panda PWR's live readings, keeps their history, and makes its USB ports
-switches in Fluidd and Mainsail.** Its page, reachable from the Bespok3d app
+**Version 0.0.9 shows your Panda PWR's live readings, keeps their history and charts it, and makes
+its USB ports switches in Fluidd and Mainsail.** Its page, reachable from the Bespok3d app
 and at `/panda-pwr/` on your printer, shows the voltage, current, power and energy used, and whether
 the printer's power and the USB ports are on. It refreshes every few seconds. A reading that has
 stopped arriving is marked as not current, and a Panda PWR that cannot be reached is said to be
@@ -51,19 +51,24 @@ history** to something else; 0 keeps none. They are written every five minutes r
 every reading, to spare the printer's storage, so a power cut can lose the last few minutes.
 
 - `http://<printer>/panda-pwr/history` answers JSON. By default the last 24 hours, a row a minute;
-  `from` and `to` take Unix seconds or ISO times, `step` takes seconds. Each row says how much
+  `from` and `to` take Unix seconds or ISO times, `last` a number of seconds up to now, `step`
+  seconds. Each row says how much
   energy was used in it; a reset of the Panda PWR's own energy counter is not counted as negative
   use. Grafana reads it through its Infinity plugin.
 - `http://<printer>/panda-pwr/metrics` gives the live reading in Prometheus' format, for the many
   Grafana setups that scrape Prometheus. A reading that is not current is left out, so graphs show
   a gap rather than an old value.
 
+On the plugin's page the history is drawn as charts for the last hour, 6 hours, 24 hours or 7
+days: power, voltage and current (the average, with a band from the lowest to the highest), and the
+energy used in each step, with the energy used, the average and the highest power above them and a
+table view below. Hover a chart, or focus it and use the arrow keys, to read a value.
+
 The history stays on the printer if you uninstall the plugin.
 
 ## What is coming
 
-1. Charts and gauges of the readings on this page.
-2. Switching the printer off at the wall after a print has finished and cooled down, if you turn it
+1. Switching the printer off at the wall after a print has finished and cooled down, if you turn it
    on.
 
 ## Your printer's power is never cut while it runs

@@ -13,23 +13,35 @@ from __future__ import annotations
 from html import escape
 from typing import Any
 
-from panda_pwr.page_template import PAGE_TEMPLATE
+from panda_pwr.page_style import PAGE_STYLE
+from panda_pwr.page_template import HISTORY_TEMPLATE, PAGE_TEMPLATE
 
 REFRESH_SECONDS = 5
 # The states the summary shows calmly. Every other state, and a stale reading, shows as a problem.
 CALM_STATES = frozenset({"reading", "connecting"})
+NOTHING_KEPT = "No readings are kept: the days of history are set to 0."
 
 
 def render_status_page(version: str, status: dict[str, Any]) -> str:
+    """The whole page: the live part, the history (charts drawn by the page's scripts), links."""
     return PAGE_TEMPLATE.format(
+        style=PAGE_STYLE,
         refresh_seconds=REFRESH_SECONDS,
         version=escape(version),
-        summary_class=summary_class(status),
-        summary=escape(status["summary"]),
-        problem=paragraph("problem", status.get("problem")),
-        device=device_paragraph(status),
-        readings=readings_section(status.get("reading")),
+        live=render_live_fragment(status),
         history=history_section(status.get("history")),
+    )
+
+
+def render_live_fragment(status: dict[str, Any]) -> str:
+    """The part of the page `assets/live.js` fetches again every few seconds from `/live`."""
+    return "".join(
+        (
+            f'<p class="{summary_class(status)}">{escape(status["summary"])}</p>',
+            paragraph("problem", status.get("problem")),
+            device_paragraph(status),
+            readings_section(status.get("reading")),
+        )
     )
 
 
@@ -37,13 +49,10 @@ def history_section(history: dict[str, Any] | None) -> str:
     if history is None:
         return ""
     days = int(history["days"])
-    kept = (
-        f"Readings are kept for {days} days, one row a minute: "
-        '<a href="history">as JSON</a> &middot; <a href="metrics">for Prometheus</a>.'
-        if days > 0
-        else "No readings are kept: the days of history are set to 0."
-    )
-    return paragraph("problem", history.get("problem")) + f'<p class="note">{kept}</p>'
+    problem = paragraph("problem", history.get("problem"))
+    if days == 0:
+        return problem + f'<p class="note">{NOTHING_KEPT}</p>'
+    return problem + HISTORY_TEMPLATE.format(days=days)
 
 
 def summary_class(status: dict[str, Any]) -> str:
@@ -67,26 +76,33 @@ def device_paragraph(status: dict[str, Any]) -> str:
 
 
 def readings_section(reading: dict[str, Any] | None) -> str:
+    """The live readings as tiles, one number each, and the switches in a line under them."""
     if reading is None:
         return ""
-    rows = "".join(
-        f"<tr><th>{escape(label)}</th><td>{escape(value)}</td></tr>"
-        for label, value in reading_rows(reading)
+    tiles = "".join(
+        f'<div class="tile"><div class="tile-label">{escape(label)}</div>'
+        f'<div class="tile-value">{escape(value)}</div></div>'
+        for label, value in reading_tiles(reading)
     )
-    return f"{stale_warning(reading)}<table>{rows}</table>"
+    switches = " &middot; ".join(
+        f"{escape(label)}: {on_or_off(state)}" for label, state in switch_states(reading)
+    )
+    return f'{stale_warning(reading)}<div class="tiles">{tiles}</div><p class="note">{switches}</p>'
 
 
-def reading_rows(reading: dict[str, Any]) -> list[tuple[str, str]]:
+def reading_tiles(reading: dict[str, Any]) -> list[tuple[str, str]]:
     energy_unit = "kWh" if reading["energy_unit_confirmed"] else "kWh (unit not yet confirmed)"
-    rows = [
+    return [
+        ("Power", f"{reading['power_watts']:.1f} W"),
         ("Voltage", f"{reading['voltage_volts']:.1f} V"),
         ("Current", f"{reading['current_amps']:.3f} A"),
-        ("Power", f"{reading['power_watts']:.1f} W"),
-        ("Energy used", f"{reading['energy_kwh']:.3f} {energy_unit}"),
-        ("Printer power", on_or_off(reading["main_output_on"])),
+        ("Energy counter", f"{reading['energy_kwh']:.3f} {energy_unit}"),
     ]
-    rows += [(port["label"], on_or_off(port["switched_on"])) for port in reading["usb_ports"]]
-    return rows
+
+
+def switch_states(reading: dict[str, Any]) -> list[tuple[str, bool]]:
+    ports = [(port["label"], bool(port["switched_on"])) for port in reading["usb_ports"]]
+    return [("Printer power", bool(reading["main_output_on"])), *ports]
 
 
 def on_or_off(switched_on: bool) -> str:

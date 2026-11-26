@@ -1,6 +1,11 @@
 # SPDX-FileCopyrightText: Copyright (C) 2026 Mauker and the Bespok3d contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The page's HTML around the parts `page.py` fills in. Every URL in it is relative."""
+"""The page's HTML around the parts `page.py` fills in. Every URL in it is relative.
+
+Without scripts the page still works: it reloads itself every few seconds (the `noscript` refresh)
+and shows the live readings, with no charts. With scripts, `assets/live.js` refreshes the live part
+in place and `assets/history.js` draws the history.
+"""
 
 from __future__ import annotations
 
@@ -9,32 +14,50 @@ PAGE_TEMPLATE = """<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="refresh" content="{refresh_seconds}">
+<noscript><meta http-equiv="refresh" content="{refresh_seconds}"></noscript>
 <title>Panda PWR</title>
-<style>
-  body {{ font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 40rem;
-         padding: 0 1rem; line-height: 1.5; color: #1d1d1f; background: #fafafa; }}
-  h1 {{ font-size: 1.5rem; margin-bottom: 0.25rem; }}
-  .status {{ padding: 0.75rem 1rem; border-radius: 0.5rem; background: #e8f2ea; }}
-  .problem {{ padding: 0.75rem 1rem; border-radius: 0.5rem; background: #fbeaea; }}
-  .note {{ color: #555; }}
-  table {{ border-collapse: collapse; margin: 1rem 0; }}
-  th, td {{ text-align: left; padding: 0.25rem 1.5rem 0.25rem 0; }}
-  th {{ font-weight: normal; color: #555; }}
-</style>
+<style>{style}</style>
 </head>
 <body>
 <h1>Panda PWR</h1>
-<p class="{summary_class}">{summary}</p>
-{problem}
-{device}
-{readings}
+<div id="live" aria-live="polite">{live}</div>
 {history}
 <p class="note">This page only reads your Panda PWR. Its USB ports can be switched from Fluidd and
-Mainsail; nothing in this plugin can switch your printer's power. It refreshes every
-{refresh_seconds} seconds.</p>
+Mainsail; nothing in this plugin can switch your printer's power.</p>
 <p class="note">Version {version} is installed and running.
 <a href="status">Status as JSON</a> &middot; <a href="health">Health check</a></p>
+<script src="assets/live.js"></script>
+<script src="assets/charts.js"></script>
+<script src="assets/chart_kinds.js"></script>
+<script src="assets/history.js"></script>
 </body>
 </html>
+"""
+
+HISTORY_TEMPLATE = """<section id="history" aria-labelledby="history-title">
+<h2 id="history-title">History</h2>
+<div class="periods" role="group" aria-label="Period">
+<button type="button" data-period="3600" data-step="60">Last hour</button>
+<button type="button" data-period="21600" data-step="60">6 hours</button>
+<button type="button" data-period="86400" data-step="300" aria-pressed="true">24 hours</button>
+<button type="button" data-period="604800" data-step="1800">7 days</button>
+</div>
+<p class="note" id="history-message" hidden></p>
+<div class="tiles" id="history-tiles"></div>
+<figure class="chart" data-quantity="power_watts" data-unit="W" data-decimals="1"
+ data-from-zero="true"><figcaption>Power, watts: average, with the lowest and highest
+ in each step</figcaption><div class="plot"></div></figure>
+<figure class="chart" data-quantity="voltage_volts" data-unit="V" data-decimals="1"
+ data-from-zero="false"><figcaption>Voltage, volts</figcaption><div class="plot"></div></figure>
+<figure class="chart" data-quantity="current_amps" data-unit="A" data-decimals="3"
+ data-from-zero="true"><figcaption>Current, amps</figcaption><div class="plot"></div></figure>
+<figure class="chart" data-quantity="energy_used_kwh" data-unit="kWh" data-decimals="3"
+ data-kind="bars"><figcaption>Energy used in each step, kWh</figcaption>
+<div class="plot"></div></figure>
+<details><summary>The history as a table</summary><div class="table-wrap">
+<table id="history-table"></table></div></details>
+<noscript><p class="note">The charts need JavaScript.</p></noscript>
+<p class="note">Readings are kept for {days} days, one row a minute:
+<a href="history">as JSON</a> &middot; <a href="metrics">for Prometheus</a>.</p>
+</section>
 """

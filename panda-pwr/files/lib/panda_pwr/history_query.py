@@ -1,9 +1,10 @@
 # SPDX-FileCopyrightText: Copyright (C) 2026 Mauker and the Bespok3d contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """What `GET /history` was asked for: `from` and `to` (Unix seconds or ISO 8601, as Grafana can
-send either), and `step` in seconds, a multiple of a minute. By default the last 24 hours, one row
-a minute. A step that would give more than 10,000 rows is raised until it does not, and the answer
-says which step it used."""
+send either) or `last` (seconds up to now), and `step` in seconds, a multiple of a minute. By
+default the last 24 hours, one row a minute. A step that would give more than 10,000 rows is raised
+until it does not, and the answer says which step it used. The period starts on a whole step, so
+each row's time is a real minute."""
 
 from __future__ import annotations
 
@@ -31,10 +32,27 @@ class HistoryQuery:
 def history_query(query_string: str, now: float) -> HistoryQuery:
     asked = {name: values[-1] for name, values in parse_qs(query_string).items()}
     before = moment(asked["to"]) if "to" in asked else int(now)
-    first = moment(asked["from"]) if "from" in asked else before - DEFAULT_SPAN_SECONDS
+    first = moment(asked["from"]) if "from" in asked else before - span_for(asked.get("last"))
     if first >= before:
         raise HistoryQueryError("'from' must come before 'to'")
-    return HistoryQuery(first, before, step_for(asked.get("step"), before - first))
+    step = step_for(asked.get("step"), before - first)
+    # Rows start on whole minutes, so steps start on whole steps: a step's time is then the start
+    # of the minutes in it (seen 2026-11-26: rows labelled 21:13:44 for the minute of 21:13:00).
+    return HistoryQuery(first // step * step, before, step)
+
+
+def span_for(asked: str | None) -> int:
+    """`last=<seconds>`: a period ending now by the printer's clock, so a browser whose clock is off
+    still gets the latest rows. Used by the page."""
+    if asked is None:
+        return DEFAULT_SPAN_SECONDS
+    try:
+        span = int(float(asked))
+    except ValueError:
+        raise HistoryQueryError(f"last {asked!r} is not a number of seconds") from None
+    if span <= 0:
+        raise HistoryQueryError("'last' must be a positive number of seconds")
+    return span
 
 
 def moment(text: str) -> int:

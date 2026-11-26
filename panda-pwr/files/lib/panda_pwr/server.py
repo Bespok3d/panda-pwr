@@ -25,7 +25,8 @@ from urllib.parse import urlsplit
 from panda_pwr.history_recorder import HistoryRecorder
 from panda_pwr.history_routes import HISTORY_GET_ROUTES
 from panda_pwr.monitor import PwrMonitor
-from panda_pwr.page import render_status_page
+from panda_pwr.page import render_live_fragment, render_status_page
+from panda_pwr.page_assets import ASSET_ROUTES
 from panda_pwr.service_identity import SERVICE_NAME, SERVICE_VERSION
 from panda_pwr.status import status_document
 from panda_pwr.usb_routes import USB_GET_ROUTES, USB_POST_ROUTES
@@ -118,6 +119,11 @@ def serve_status_page(handler: PandaPwrRequestHandler) -> None:
     handler.respond_html(render_status_page(SERVICE_VERSION, handler.current_status()))
 
 
+def serve_live_fragment(handler: PandaPwrRequestHandler) -> None:
+    """The live part of the page, which its script fetches again every few seconds."""
+    handler.respond_html(render_live_fragment(handler.current_status()))
+
+
 def serve_status(handler: PandaPwrRequestHandler) -> None:
     """What the page shows, as JSON: state, firmware found, latest reading and its age."""
     handler.respond_json(HTTPStatus.OK, handler.current_status())
@@ -136,6 +142,8 @@ GET_ROUTES: dict[str, Route] = {
     "/status": serve_status,
     **USB_GET_ROUTES,
     **HISTORY_GET_ROUTES,
+    **ASSET_ROUTES,
+    "/live": serve_live_fragment,
 }
 
 POST_ROUTES: dict[str, Route] = {**USB_POST_ROUTES}

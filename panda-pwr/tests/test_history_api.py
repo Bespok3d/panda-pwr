@@ -31,6 +31,16 @@ def test_by_default_the_last_day_a_minute_at_a_time() -> None:
     assert history_query("", now=EVENING) == last_day
 
 
+def test_the_period_starts_on_a_whole_step_so_rows_carry_their_real_minute() -> None:
+    # Seen 2026-11-26 on the U1: the default period started at now minus a day, 44 seconds into a
+    # minute, and every row was labelled 21:13:44 instead of 21:13:00.
+    asked = history_query("", now=EVENING + 44)
+    assert asked.first == EVENING - DEFAULT_SPAN_SECONDS
+    rows = [minute_row(EVENING, 100.0, 0.5)]
+    assert history_document(rows, asked)["rows"][0]["time"] == "2026-11-26T20:00:00Z"
+    assert history_query("from=1000&to=9000&step=600", now=0).first == 600
+
+
 def test_times_come_as_unix_seconds_or_iso() -> None:
     asked = history_query("from=2026-11-26T19:00:00Z&to=1795723200&step=300", now=0)
     assert asked == HistoryQuery(EVENING - 3600, EVENING, 300)
@@ -42,7 +52,14 @@ def test_a_step_is_whole_minutes_and_never_more_than_ten_thousand_rows() -> None
     assert ninety_days // history_query(f"from=0&to={ninety_days}", now=0).step <= 10000
 
 
-@pytest.mark.parametrize("query", ["from=10&to=5", "from=yesterday", "step=often"])
+def test_the_last_seconds_end_now_by_the_printer_s_clock() -> None:
+    last_hour = HistoryQuery(EVENING - 3600, EVENING, 60)
+    assert history_query("last=3600&step=60", now=EVENING) == last_hour
+
+
+@pytest.mark.parametrize(
+    "query", ["from=10&to=5", "from=yesterday", "step=often", "last=0", "last=an hour"]
+)
 def test_a_query_that_cannot_be_answered_says_why(query: str) -> None:
     with pytest.raises(HistoryQueryError):
         history_query(query, now=EVENING)

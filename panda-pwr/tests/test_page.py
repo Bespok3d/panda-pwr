@@ -91,7 +91,14 @@ def test_a_page_without_a_reading_still_renders() -> None:
     page = page_for(state="not-set-up", summary="No address.", address=None, firmware=None,
                     reading=None)
     assert "No address." in page
-    assert "<table>" not in page
+    assert 'class="tiles"' not in page
+
+
+def test_the_history_section_appears_only_when_readings_are_kept() -> None:
+    assert 'id="history"' not in page_for()
+    assert 'id="history"' in page_for(history={"days": 7, "problem": None})
+    nothing_kept = page_for(history={"days": 0, "problem": None})
+    assert 'id="history"' not in nothing_kept and "set to 0" in nothing_kept
 
 
 def summary_paragraph(page: str) -> str:

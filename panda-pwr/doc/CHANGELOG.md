@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.0.9
+
+The page now shows the history as charts: power, voltage and current (the average, with a band from
+the lowest to the highest), and the energy used in each step, for the last hour, 6 hours, 24 hours
+or 7 days. Hover a chart, or focus it and use the arrow keys, to read a value. Above them, the energy
+used, the average power and the highest power in that period; below them, the same history as a
+table. The live readings at the top are now large figures and refresh in place every 5 seconds
+instead of reloading the whole page. A gap in the history, when the Panda PWR was off or out of
+reach, shows as a gap. Without JavaScript the page still works as before, without the charts.
+
+Also fixed: the times in `/panda-pwr/history` were off by up to a minute (a period starting 44
+seconds into a minute labelled every row 44 seconds late). The history can now also be asked for
+as `last=<seconds>`, a period ending now by the printer's clock.
+
 ## 0.0.8
 
 The readings are now kept: one row a minute with the lowest, average and highest voltage, current
