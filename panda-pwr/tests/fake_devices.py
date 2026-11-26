@@ -1,0 +1,107 @@
+# SPDX-FileCopyrightText: Copyright (C) 2026 Mauker and the Bespok3d contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The three firmware families as pretend devices, shaped after what was measured on 2026-11-26
+(DESIGN.md 3.1 and 3.2), with obviously fake secrets in every place a real device keeps one."""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+from pretend_pwr import REDIRECT_HOME, Answer, PretendPwr
+
+FAKE_WIFI_PASSWORD = "fake-wifi-password-0451"
+FAKE_HOTSPOT_PASSWORD = "fake-hotspot-password-7782"
+FAKE_BROKER_PASSWORD = "fake-broker-password-3310"
+FAKE_SERIAL = "FAKESERIAL0001"
+FAKE_SECRETS = (FAKE_WIFI_PASSWORD, FAKE_HOTSPOT_PASSWORD, FAKE_BROKER_PASSWORD, FAKE_SERIAL)
+
+WEB_PAGE = Answer("200 OK", "text/html", b"<!DOCTYPE html><title>Panda PWR</title>" + b" " * 2000)
+
+
+def as_json(document: dict[str, Any]) -> Answer:
+    return Answer(body=json.dumps(document).encode())
+
+
+def v2_pwr_info(voltage: float = 231.0, power: float = 0.17) -> dict[str, Any]:
+    return {
+        "sw_power": 1, "sw_usba": 1, "sw_usbc": 0, "sw_power_off_when_fire": 0,
+        "sw_power_off_finished": 0, "countdown_config": 0, "sw_auto_power_off": 0,
+        "voltage": voltage, "current": 0.0028, "power": power, "eng_usage": 0.0,
+        "countdown_target_s": 1800, "countdown_current_s": 0,
+    }
+
+
+def v2_first_message() -> str:
+    return json.dumps(
+        {
+            "wifi": {"ssid": "example-network", "password": FAKE_WIFI_PASSWORD},
+            "sta": {"hostname": "PandaPWRV2", "ip": "192.0.2.10", "state": 3},
+            "ap": {"ssid": "PandaPWR-setup", "password": FAKE_HOTSPOT_PASSWORD},
+            "printer": [{"ip": "192.0.2.20", "name": "example", "sn": FAKE_SERIAL}],
+            "settings": {"fw_version": "V1.0.0", "printer_type": 0, "language": "en"},
+            "ha": {"ip": "192.0.2.30", "port": 1883, "user": "example",
+                   "password": FAKE_BROKER_PASSWORD},
+            "pwr_info": v2_pwr_info(),
+        }
+    )
+
+
+def v2_push(voltage: float, power: float) -> str:
+    return json.dumps({"pwr_info": v2_pwr_info(voltage, power)})
+
+
+V2_DEVICE_INFO = {
+    "uuid": "00000000-0000-0000-0000-000000000000",
+    "device_type": "urn:bigtree-tech-com:device:PandaPWRV2:1",
+    "model": "PandaPWRV2",
+    "sn": FAKE_SERIAL,
+    "mac": "00:00:5E:00:53:01",
+    "fw_version": "V1.0.0",
+    "api_version": 4,
+}
+
+
+def pretend_v2(websocket_script: list[tuple[str, object]] | None = None) -> PretendPwr:
+    script = websocket_script or [("text", v2_first_message()), ("text", v2_push(230.5, 120.4))]
+    return PretendPwr(
+        answers={"/device-info": as_json(V2_DEVICE_INFO)},
+        fallback=REDIRECT_HOME,
+        websocket_script=script,
+    )
+
+
+STOCK_V1_ELE_DATA = {
+    "countdown_state": 0, "auto_poweroff": "0", "countdown": "0", "voltage": 118.4,
+    "current": 0.5, "power": 59.2, "power_state": 1, "usb_state": 0, "ele": 0.242313,
+}
+
+
+def pretend_stock_v1() -> PretendPwr:
+    state = {
+        "fw_version": "V1.0.0.1 Mar  8 2025", "connected": "1", "ap_ssid": "PandaPWR",
+        "ap_pwd": FAKE_HOTSPOT_PASSWORD, "sta_ip": "192.0.2.11",
+    }
+    return PretendPwr(
+        answers={
+            "/get_state": as_json(state),
+            "/update_ele_data": as_json(STOCK_V1_ELE_DATA),
+            "/": WEB_PAGE,
+        },
+        fallback=REDIRECT_HOME,
+    )
+
+
+def pretend_community_v1() -> PretendPwr:
+    placeholders = {**STOCK_V1_ELE_DATA, "voltage": 0, "current": 0, "power": 0, "ele": 0}
+    return PretendPwr(
+        answers={
+            "/api/v2/info": as_json({"firmware": "example-0.0.1"}),
+            "/update_ele_data": as_json(placeholders),
+        },
+        fallback=WEB_PAGE,
+    )
+
+
+def pretend_unknown_device() -> PretendPwr:
+    return PretendPwr(fallback=WEB_PAGE)

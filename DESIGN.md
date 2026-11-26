@@ -5,10 +5,12 @@ claim is marked **read** (BIQU's docs and repo, Moonraker's docs), **measured** 
 a printer, with the date) or **proposed**. Update it in the same change as the code it describes.
 Rule Zero applies.
 
-**State (2026-11-26): 0.0.1 (milestone 0) is installed on Mauricio's U1 and its health check
-answers. The V2 was measured on 2026-11-26 (section 3.2): it does NOT speak the V1's documented HTTP
-API. It speaks a JSON protocol over a WebSocket, which the U1 reaches. Milestone 1 is planned on that
-(section 4) and not started. The V1 is still read only, never measured.**
+**State (2026-11-26, evening): 0.0.2 (milestone 1, live readings) is written and the gate is
+green; it is not yet installed on a printer. It recognizes the firmware at the address it is given
+(section 10) and reads a V2 over its WebSocket (3.2) and a V1 on BIQU's firmware over HTTP (3.1),
+read-only. A V1 on the community firmware is recognized and named, not read. Everything about the
+V1 is tested against pretend devices only; the check sheet for Daniel's V1 is outside the repo, in
+`b3_shared/biqu/panda-pwr-v1-check/`. 0.0.1 (milestone 0) is installed on Mauricio's U1.**
 
 ## 1. What it is
 
@@ -150,7 +152,7 @@ resolve on the U1.** The U1's system Python runs a standard-library WebSocket cl
 | Milestone | What | Proves | State |
 | --- | --- | --- | --- |
 | 0 | Installs; a supervised service serves `/panda-pwr/` and `/panda-pwr/health`; nothing talks to the PWR | The plugin's plumbing on a U1 | Written as 0.0.1. **Installed on Mauricio's U1 by 2026-11-25 (measured, his paste): `/panda-pwr/health` answered `{"service": "panda-pwr", "version": "0.0.1", "status": "ok"}`.** Not yet reported: the page's installed sentence, the service back after a power cycle, an uninstall that leaves nothing. Passed when those three are seen |
-| 1 | The page shows live readings (story 1) as the PWR pushes them; "PWR not reachable" and a stale reading said plainly | The V2's WebSocket from the printer's network | Not started. **Planned on 3.2 (proposed, 2026-11-26):** one long-lived connection to `/ws`; from the first message keep `pwr_info` and the firmware version, drop the rest at once; take the pushes; a reading older than about 30 s shown as stale; reconnect with a growing wait; read-only, nothing sent. The V2 is told apart by `GET /device-info`. The V1 (HTTP, 3.1) after Daniel's check, or in a later version |
+| 1 | The page shows live readings (story 1) as the PWR pushes them; "PWR not reachable" and a stale reading said plainly | The V2's WebSocket from the printer's network; a stock V1 over HTTP | **Written as 0.0.2 (2026-11-26), gate green, not yet on a printer.** The firmware is recognized first (section 10). V2: one long-lived connection to `/ws`; from every message only `pwr_info` and `settings.fw_version` are kept, the rest dropped at once; the pushes taken; after 60 s of silence the connection is opened again (the dump on connect brings a fresh reading). Stock V1: `GET /update_ele_data` every 5 s. A reading older than 30 s is shown as stale; after a failure the next try waits 2, 4, 8 s and so on up to 60 s. Read-only: nothing is sent but WebSocket control frames (a pong, a close). Community firmware: recognized, named, not read. `/status` serves the same as the page, as JSON. **Passed when seen on hardware:** on Mauricio's U1 with his V2 (readings change with a load; unplugging the V2's network shows unreachable, then recovers), and on Daniel's V1 (his check sheet) |
 | 2 | USB port as a Moonraker power device (story 2), `locked_while_printing: True` | Moonraker's `http` power type on the U1 | Not started. On the V2 there are two USB ports (A and C), and Moonraker's `http` type cannot speak WebSocket, so the device would point at our own service on loopback, which sends `sw_usba` or `sw_usbc` (proposed) |
 | 3 | Safe power-off after a print (story 3), off by default | The whole hazard of section 2, on hardware, many times | Not started |
 | Later | Energy per print (meter at start and at end, kept with the print's name); a Fluidd tile | | |
@@ -234,11 +236,11 @@ private repo's release assets). Licence: AGPL-3.0-or-later (Mauricio, 2026-11-24
   `web-location`, `managed-service`, `moonraker-config`, `restart`; restart `web` and `moonraker`;
   `install.data` `["panda-pwr"]` for the power-off record.
 
-## 7. Settings (`config`, proposed)
+## 7. Settings (`config`; `PANDA_PWR_HOST` since 0.0.2, the rest proposed)
 
 | Key | Type | Default | Notes |
 | --- | --- | --- | --- |
-| `PANDA_PWR_HOST` | `address` | none, required | An IP address. **A `.local` name does not resolve on the U1** (measured 2026-11-26), so the page asks for the address and says to reserve it in the router |
+| `PANDA_PWR_HOST` | `text`, scope `printer` | none, required | An IP address. **A `.local` name does not resolve on the U1** (measured 2026-11-26), so the hint asks for the address and says to reserve it in the router. Declared as `text` because published manifests use it; the app shows any key ending in `_HOST` as its host-and-port field anyway (read in `Bespok3d-desktop`, `data/plugin-config.ts`, 2026-11-26). So the service accepts `address`, `address:port` and `http://address[:port]/`, and says plainly when a value cannot be used. Read from the daemon's `user_vars.json` on every use (as Print Scheduler does), so a change needs no restart |
 | `POWER_OFF_AFTER_PRINT` | `toggle` | off | Story 3 |
 | `POWER_OFF_ALSO_AFTER_FAILED` | `toggle` | off | Also after `cancelled` and `error` (some want to inspect a failed print) |
 | `POWER_OFF_GRACE_MINUTES` | `number` | 5 | |
@@ -251,8 +253,20 @@ In 0.0.1 (30 tests, `panda-pwr/tests/`): the manifest promises, the forbidden de
 every shipped file, the page (no absolute path, no form-property names, escaping), and the running
 service (routes, a POST body that does not poison the next request, a clean stop on SIGTERM).
 
-From milestone 1 on, against stand-ins, no device and no printer: a pretend Panda PWR on loopback,
-a pretend Moonraker, an injected clock. For the V2 the pretend PWR is a small WebSocket server: the
+In 0.0.2 (82 tests): `pretend_pwr.py` and `pretend_frames.py` are a pretend Panda PWR on loopback
+(HTTP answers by path, and a scripted WebSocket on `/ws` that records every frame the client
+sends); `fake_devices.py` shapes it as each firmware family after the 2026-11-26 measurements, with
+fake secrets wherever a real device keeps one. Tested: the address setting; each family's answer
+made into a reading (missing values mean no reading, never a zero); detection of each family and of
+a device that is none of them; the WebSocket client (dump, pushes, a message arriving with the
+handshake, fragments, a ping answered, a timeout mid-frame losing nothing, a close, a refusal); the
+monitor end to end (V2 and stock V1 read, community firmware named and its `/update_ele_data`
+never asked, not set up, unusable address, unreachable, a silent V2 reconnected, a changed address
+followed without a restart); stale readings; the page's escaping and units. The fake secrets are
+searched for in `/status`, the page, the log and the settings directory, and the device is checked
+to have received no text frame and only GETs.
+
+Still proposed for later milestones: a pretend Moonraker and an injected clock. For the V2 the pretend PWR is a small WebSocket server: the
 handshake on `/ws`, a first dump that carries fake secrets in `wifi`, `ap` and `ha`, pushes of
 `pwr_info`, a ping, a close, a hang, a refusal. (One like it, standard library only, was used on
 2026-11-26 to test `ws-peek.py`, the read-only listener in `b3_shared/biqu/panda-pwr-v2/`.) For the
@@ -324,10 +338,14 @@ armed and cancelled with nothing plugged into the main output.
   `select` setting. Proposed: by `/device-info`, so nobody has to know which one they have.
   **Measured 2026-11-26: a V1 on community firmware (3.1) answers `/device-info` with 200** (its
   HTML catch-all) **and stock V1 with 302**, so the test is "200 with JSON whose `model` is
-  `PandaPWRV2`", never the status code alone, and every answer is parsed only when its
-  `Content-Type` is JSON. Then: `GET /get_state` answering JSON with a `fw_version` means stock V1;
-  `/api/v2/info` answering means the community firmware (its format not seen yet). Proposed: detect
-  the firmware family first, and never read the community firmware's placeholders as readings.
+  `PandaPWRV2`", never the status code alone. Then: `GET /get_state` answering JSON with a
+  `fw_version` means stock V1; `/api/v2/info` answering means the community firmware (its format not
+  seen yet). **Done in 0.0.2**, in the order V2, community firmware, stock V1, so the community
+  firmware's placeholders can never pass for a stock V1's readings. Changed from the proposal: an
+  answer counts when it is a 200 **whose body parses as a JSON object**, not when its `Content-Type`
+  is JSON, because the V1's `Content-Type` on its JSON answers was never recorded (`pwr-probe.py`
+  parses whatever comes) and an HTML page never parses as a JSON object. Redirects are not followed
+  (`http.client`, not `urllib`). Daniel's check records the `Content-Type` too.
 - ~~A V1 on community firmware: in this plugin or its own?~~ Decided 2026-11-26: in this plugin
   (section 11).
 - **Telling BIQU** that `panda-pwr` also supports the community firmware on the V1, before it ships
@@ -345,6 +363,8 @@ armed and cancelled with nothing plugged into the main output.
   connects to), and the Bambu MQTT client (emulating a Bambu printer on the U1, the last resort).
 - **A standard-library WebSocket client** is needed here and by Layer Intervalometer's open question
   7. With a third user it goes into `lib_bespok3d`; with two, each keeps its own (rule of three).
+  Written for 0.0.2: `websocket_handshake.py` and `websocket_connection.py` (reading only; it sends
+  nothing but a pong and a close).
 - ~~`CLAUDE.md` V1-only~~: updated on 2026-11-26 at Mauricio's word ("It was never supposed to be
   V1 only"): both models, the V2's forbidden requests, the first message's secrets. The forbidden
   list test (`test_manifest.py`) now holds the V2's forms too, with tests of the patterns themselves.

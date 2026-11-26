@@ -1,9 +1,9 @@
 {
   "name": "panda-pwr",
   "title": "Panda PWR",
-  "version": "0.0.1",
-  "description": "Brings the BIQU Panda PWR smart power controller into your printer's web interface.\n\nThis first version is the foundation only: it installs a page and a health check and does not talk to your Panda PWR yet. Reading its power meter, switching its USB port from Fluidd and Mainsail, and switching the printer off safely after a print come in the next versions.\n\nIt never cuts the power to a running printer. The Panda PWR feeds the printer's own computer, so the only way this plugin will ever switch the printer off is after a clean shutdown, and only if you turn that on.",
-  "tagline": "Your Panda PWR, in your printer's web interface.",
+  "version": "0.0.2",
+  "description": "Brings the BIQU Panda PWR smart power controller into your printer's web interface.\n\nThis version shows the live readings of your Panda PWR on the plugin's page: voltage, current, power, the energy used, and whether the printer's power and the USB ports are on. It works with the Panda PWR V2 and with a V1 on BIQU's own firmware, and finds out by itself which one you have. A V1 on the community firmware is recognized but not read yet. Enter the Panda PWR's IP address in this plugin's settings.\n\nIt only reads. Switching the USB port from Fluidd and Mainsail, and switching the printer off safely after a print, come in the next versions.\n\nIt never cuts the power to a running printer. The Panda PWR feeds the printer's own computer, so the only way this plugin will ever switch the printer off is after a clean shutdown, and only if you turn that on.",
+  "tagline": "Your Panda PWR's live readings, in your printer's web interface.",
   "category": "system",
   "channel": "experiment",
   "printer_specific": false,
@@ -16,11 +16,29 @@
   "provides": [],
   "require": [],
   "conflicts": [],
+  "config": [
+    {
+      "key": "PANDA_PWR_HOST",
+      "label": "Panda PWR address",
+      "type": "text",
+      "placeholder": "192.0.2.10",
+      "hint": "The Panda PWR's IP address on your network, for example 192.0.2.10. Find it in your router or on the Panda PWR's own page, and reserve it in your router so it does not change. A name ending in .local usually does not work: many printers cannot look those up. Add a port only if you changed it.",
+      "required": true,
+      "userEditable": true,
+      "scope": "printer"
+    }
+  ],
   "requires": {
     "capabilities": [
       "klipper-generic"
     ],
-    "variables": []
+    "variables": [
+      {
+        "name": "PANDA_PWR_HOST",
+        "description": "The Panda PWR's IP address on the printer's network. The plugin only reads from it.",
+        "required": true
+      }
+    ]
   },
   "permissions": [
     "web-location",
@@ -44,7 +62,9 @@
           "--bind",
           "127.0.0.1",
           "--port",
-          "8098"
+          "8098",
+          "--settings",
+          "$BESPOK3D_PLUGINS/panda-pwr/user_vars.json"
         ],
         "autostart": true,
         "ports": [
@@ -63,5 +83,5 @@
     }
   ],
   "files": [],
-  "attributions": "# Attributions - panda-pwr\n\n**Plugin author:** the Bespok3d contributors\n\nNo third-party code ships in this package.\n\nPanda PWR is a product of BIQU / BIGTREETECH, who supplied the hardware this plugin was developed on. The plugin is written against the HTTP interface BIQU documents for it (https://github.com/bigtreetech/PandaPWR/blob/master/pwr_api.md).\n"
+  "attributions": "# Attributions - panda-pwr\n\n**Plugin author:** the Bespok3d contributors\n\nNo third-party code ships in this package.\n\nPanda PWR is a product of BIQU / BIGTREETECH, who supplied the hardware this plugin was developed on. For the V1 the plugin follows the HTTP interface BIQU documents (https://github.com/bigtreetech/PandaPWR/blob/master/pwr_api.md); for the V2, the interface its own web page uses, as observed on the device.\n"
 }

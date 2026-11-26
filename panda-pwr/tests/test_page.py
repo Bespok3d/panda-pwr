@@ -8,6 +8,7 @@ Both rules come from defects that shipped in sibling plugins and passed every se
 from __future__ import annotations
 
 import re
+from typing import Any
 
 from panda_pwr.page import render_status_page
 
@@ -25,20 +26,69 @@ HTML_FORM_ELEMENT_PROPERTIES = frozenset(
 )
 
 
+SAMPLE_STATUS: dict[str, Any] = {
+    "state": "reading",
+    "summary": "Reading the Panda PWR.",
+    "address": "192.0.2.10",
+    "firmware": {"family": "v2", "name": "Panda PWR V2, BIQU firmware", "version": "V1.0.0",
+                 "has_readings": True},
+    "reading": {"voltage_volts": 231.0, "current_amps": 0.52, "power_watts": 120.4,
+                "energy_kwh": 0.013, "energy_unit_confirmed": True, "main_output_on": True,
+                "usb_ports": [{"label": "USB-A", "switched_on": True}], "age_seconds": 2.0,
+                "stale": False},
+    "problem": None,
+}
+
+
+def page_for(**changes: Any) -> str:
+    return render_status_page("0.0.0", {**SAMPLE_STATUS, **changes})
+
+
 def test_the_page_emits_no_absolute_path_of_its_own() -> None:
     # nginx strips /panda-pwr/; a URL starting with / leaves the plugin.
-    urls = URL_ATTRIBUTE_PATTERN.findall(render_status_page("0.0.0"))
+    urls = URL_ATTRIBUTE_PATTERN.findall(page_for())
     assert urls, "the page should link to something, or this test checks nothing"
     assert [url for url in urls if url.startswith("/")] == []
 
 
 def test_no_form_control_shares_a_name_with_a_form_property() -> None:
-    names = set(CONTROL_NAME_PATTERN.findall(render_status_page("0.0.0")))
+    names = set(CONTROL_NAME_PATTERN.findall(page_for()))
     # The viewport meta tag carries a name too, harmlessly; only controls matter.
     assert (names - {"viewport"}) & HTML_FORM_ELEMENT_PROPERTIES == set()
 
 
 def test_the_version_is_escaped() -> None:
-    page = render_status_page("<script>alert(1)</script>")
+    page = render_status_page("<script>alert(1)</script>", SAMPLE_STATUS)
     assert "<script>alert" not in page
     assert "&lt;script&gt;" in page
+
+
+def test_what_the_device_reported_is_escaped() -> None:
+    firmware = {**SAMPLE_STATUS["firmware"], "version": "<img src=x onerror=alert(1)>"}
+    page = page_for(firmware=firmware)
+    assert "<img" not in page
+    assert "&lt;img" in page
+
+
+def test_the_readings_are_shown_with_their_units() -> None:
+    page = page_for()
+    for shown in ("231.0 V", "0.520 A", "120.4 W", "0.013 kWh", "USB-A"):
+        assert shown in page, shown
+
+
+def test_a_stale_reading_is_said_to_be_stale() -> None:
+    stale = {**SAMPLE_STATUS["reading"], "stale": True, "age_seconds": 95.0}
+    assert "95 seconds old" in page_for(reading=stale)
+    assert "seconds old" not in page_for()
+
+
+def test_an_unconfirmed_energy_unit_is_said_to_be_unconfirmed() -> None:
+    v1_reading = {**SAMPLE_STATUS["reading"], "energy_unit_confirmed": False}
+    assert "unit not yet confirmed" in page_for(reading=v1_reading)
+
+
+def test_a_page_without_a_reading_still_renders() -> None:
+    page = page_for(state="not-set-up", summary="No address.", address=None, firmware=None,
+                    reading=None)
+    assert "No address." in page
+    assert "<table>" not in page

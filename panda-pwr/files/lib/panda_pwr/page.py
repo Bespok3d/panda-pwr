@@ -1,42 +1,78 @@
 # SPDX-FileCopyrightText: Copyright (C) 2026 Mauker and the Bespok3d contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The plugin's page.
+"""The plugin's page, rendered from the same document `/status` serves.
 
 nginx publishes the service under /panda-pwr/ and strips that prefix before proxying, so the
 service never learns what the browser called it. Every URL this page emits is therefore relative;
 an absolute one tests fine against the service port and sends the user to the printer's dashboard
-through nginx.
+through nginx. Everything that is not ours is escaped.
 """
 
 from __future__ import annotations
 
 from html import escape
+from typing import Any
 
-PAGE_TEMPLATE = """<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Panda PWR</title>
-<style>
-  body {{ font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 40rem;
-         padding: 0 1rem; line-height: 1.5; color: #1d1d1f; background: #fafafa; }}
-  h1 {{ font-size: 1.5rem; margin-bottom: 0.25rem; }}
-  .status {{ padding: 0.75rem 1rem; border-radius: 0.5rem; background: #e8f2ea; }}
-  .note {{ color: #555; }}
-</style>
-</head>
-<body>
-<h1>Panda PWR</h1>
-<p class="status">Version {version} is installed and running.</p>
-<p class="note">This first version does not talk to your Panda PWR yet. Reading its power meter
-comes next. Nothing here can switch your printer's power.</p>
-<p class="note"><a href="health">Health check</a></p>
-</body>
-</html>
-"""
+from panda_pwr.page_template import PAGE_TEMPLATE
+
+REFRESH_SECONDS = 5
 
 
-def render_status_page(version: str) -> str:
-    """The page as served, with the version escaped like anything else that is not ours."""
-    return PAGE_TEMPLATE.format(version=escape(version))
+def render_status_page(version: str, status: dict[str, Any]) -> str:
+    return PAGE_TEMPLATE.format(
+        refresh_seconds=REFRESH_SECONDS,
+        version=escape(version),
+        summary=escape(status["summary"]),
+        problem=paragraph("problem", status.get("problem")),
+        device=device_paragraph(status),
+        readings=readings_section(status.get("reading")),
+    )
+
+
+def paragraph(css_class: str, text: str | None) -> str:
+    if not text:
+        return ""
+    return f'<p class="{css_class}">{escape(text)}</p>'
+
+
+def device_paragraph(status: dict[str, Any]) -> str:
+    firmware = status.get("firmware")
+    if not status.get("address"):
+        return ""
+    found = "" if firmware is None else f", {firmware['name']} {firmware['version']}".rstrip()
+    return paragraph("note", f"Panda PWR at {status['address']}{found}.")
+
+
+def readings_section(reading: dict[str, Any] | None) -> str:
+    if reading is None:
+        return ""
+    rows = "".join(
+        f"<tr><th>{escape(label)}</th><td>{escape(value)}</td></tr>"
+        for label, value in reading_rows(reading)
+    )
+    return f"{stale_warning(reading)}<table>{rows}</table>"
+
+
+def reading_rows(reading: dict[str, Any]) -> list[tuple[str, str]]:
+    energy_unit = "kWh" if reading["energy_unit_confirmed"] else "kWh (unit not yet confirmed)"
+    rows = [
+        ("Voltage", f"{reading['voltage_volts']:.1f} V"),
+        ("Current", f"{reading['current_amps']:.3f} A"),
+        ("Power", f"{reading['power_watts']:.1f} W"),
+        ("Energy used", f"{reading['energy_kwh']:.3f} {energy_unit}"),
+        ("Printer power", on_or_off(reading["main_output_on"])),
+    ]
+    rows += [(port["label"], on_or_off(port["switched_on"])) for port in reading["usb_ports"]]
+    return rows
+
+
+def on_or_off(switched_on: bool) -> str:
+    return "on" if switched_on else "off"
+
+
+def stale_warning(reading: dict[str, Any]) -> str:
+    if not reading["stale"]:
+        return ""
+    return paragraph(
+        "problem", f"These readings are {reading['age_seconds']:.0f} seconds old: not current."
+    )

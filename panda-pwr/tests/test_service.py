@@ -18,6 +18,7 @@ from http.server import ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
+from panda_pwr.monitor import PwrMonitor
 from panda_pwr.server import build_server
 from panda_pwr.service_identity import SERVICE_NAME, SERVICE_VERSION
 
@@ -28,7 +29,8 @@ STOP_DEADLINE_SECONDS = 10.0
 
 @pytest.fixture
 def running_server() -> Iterator[ThreadingHTTPServer]:
-    server = build_server("127.0.0.1", 0)
+    # A monitor with no settings: it says "not set up" and talks to nothing.
+    server = build_server("127.0.0.1", 0, PwrMonitor(None))
     serving = threading.Thread(target=server.serve_forever, daemon=True)
     serving.start()
     yield server
@@ -63,6 +65,16 @@ def test_the_page_is_served_whatever_query_string_rides_along(
     assert response.status == 200
     assert response.getheader("Content-Type", "").startswith("text/html")
     assert f"Version {SERVICE_VERSION} is installed" in response.read().decode("utf-8")
+
+
+def test_status_reports_the_monitor_s_state_as_json(running_server: ThreadingHTTPServer) -> None:
+    connection = connection_to(running_server)
+    connection.request("GET", "/status")
+    response = connection.getresponse()
+    assert response.status == 200
+    status = json.loads(response.read())
+    assert status["state"] == "not-set-up"
+    assert status["reading"] is None
 
 
 def test_an_unknown_path_is_not_found(running_server: ThreadingHTTPServer) -> None:

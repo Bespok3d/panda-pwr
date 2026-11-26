@@ -64,8 +64,20 @@ PYTHONDONTWRITEBYTECODE=1 python3.11 panda-pwr/files/bin/panda-pwr.py --port 809
 Then open `http://127.0.0.1:8098/` and `http://127.0.0.1:8098/health`. `PYTHONDONTWRITEBYTECODE=1`
 keeps `__pycache__` out of `panda-pwr/files/`, which would otherwise be packed and refused.
 
-From milestone 1 on the service reads a Panda PWR over the LAN. Test against the pretend device in
-`tests/`, not a real one. **Never test switching with a printer plugged into the Panda PWR.**
+Since 0.0.2 the service reads a Panda PWR over the LAN, at the address in a settings file shaped
+like the daemon's `user_vars.json`:
+
+```sh
+echo '{"PANDA_PWR_HOST": "192.0.2.10"}' > /tmp/panda-pwr-settings.json
+```
+
+```sh
+PYTHONDONTWRITEBYTECODE=1 python3.11 panda-pwr/files/bin/panda-pwr.py --port 8098 --settings /tmp/panda-pwr-settings.json
+```
+
+It only reads, so pointing it at a real Panda PWR is safe. The tests use the pretend devices in
+`tests/` (`pretend_pwr.py`, `fake_devices.py`), never a real one. **Never test switching with a
+printer plugged into the Panda PWR.**
 
 ## 5. Build and install locally
 

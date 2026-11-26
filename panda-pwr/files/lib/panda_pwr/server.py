@@ -6,22 +6,26 @@ Routes are matched against the path alone, exactly, with the query string discar
 Fluidd and Mainsail append cache-busting parameters, so a match against the raw request target
 404s in a way that looks like something else.
 
-There are no POST routes in 0.0.1. A POST is still drained before it is refused: this server keeps
-connections alive, and a body left in the socket would be parsed as the start of the next request.
+There are no POST routes: in 0.0.2 the plugin only reads. A POST is still drained before it is
+refused: this server keeps connections alive, and a body left in the socket would be parsed as the
+start of the next request.
 """
 
 from __future__ import annotations
 
 import json
 import logging
+import time
 from collections.abc import Callable
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 from urllib.parse import urlsplit
 
+from panda_pwr.monitor import PwrMonitor
 from panda_pwr.page import render_status_page
 from panda_pwr.service_identity import SERVICE_NAME, SERVICE_VERSION
+from panda_pwr.status import status_document
 
 _log = logging.getLogger("bespok3d.panda_pwr")
 
@@ -31,8 +35,18 @@ JSON_CONTENT_TYPE = "application/json"
 MAXIMUM_BODY_BYTES = 4096
 
 
+class PandaPwrServer(ThreadingHTTPServer):
+    """The web server, holding the monitor whose snapshot every page and status is built from."""
+
+    def __init__(self, bind_address: tuple[str, int], monitor: PwrMonitor) -> None:
+        super().__init__(bind_address, PandaPwrRequestHandler)
+        self.monitor = monitor
+
+
 class PandaPwrRequestHandler(BaseHTTPRequestHandler):
     """Dispatches a request to the route registered for its exact path."""
+
+    server: PandaPwrServer
 
     server_version = f"{SERVICE_NAME}/{SERVICE_VERSION}"
     sys_version = ""
@@ -63,6 +77,9 @@ class PandaPwrRequestHandler(BaseHTTPRequestHandler):
     def respond_json(self, status: HTTPStatus, payload: dict[str, Any]) -> None:
         self._respond(status, JSON_CONTENT_TYPE, json.dumps(payload).encode("utf-8"))
 
+    def current_status(self) -> dict[str, Any]:
+        return status_document(self.server.monitor.snapshot(), time.monotonic())
+
     def respond_html(self, page: str) -> None:
         self._respond(HTTPStatus.OK, HTML_CONTENT_TYPE, page.encode("utf-8"))
 
@@ -82,7 +99,12 @@ Route = Callable[[PandaPwrRequestHandler], None]
 
 
 def serve_status_page(handler: PandaPwrRequestHandler) -> None:
-    handler.respond_html(render_status_page(SERVICE_VERSION))
+    handler.respond_html(render_status_page(SERVICE_VERSION, handler.current_status()))
+
+
+def serve_status(handler: PandaPwrRequestHandler) -> None:
+    """What the page shows, as JSON: state, firmware found, latest reading and its age."""
+    handler.respond_json(HTTPStatus.OK, handler.current_status())
 
 
 def serve_health(handler: PandaPwrRequestHandler) -> None:
@@ -95,12 +117,13 @@ def serve_health(handler: PandaPwrRequestHandler) -> None:
 GET_ROUTES: dict[str, Route] = {
     "/": serve_status_page,
     "/health": serve_health,
+    "/status": serve_status,
 }
 
 POST_ROUTES: dict[str, Route] = {}
 
 
-def build_server(bind_address: str, port: int) -> ThreadingHTTPServer:
-    server = ThreadingHTTPServer((bind_address, port), PandaPwrRequestHandler)
+def build_server(bind_address: str, port: int, monitor: PwrMonitor) -> PandaPwrServer:
+    server = PandaPwrServer((bind_address, port), monitor)
     server.daemon_threads = True
     return server

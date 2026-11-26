@@ -1,0 +1,56 @@
+# SPDX-FileCopyrightText: Copyright (C) 2026 Mauker and the Bespok3d contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Recognizing the firmware by asking it, never by a status code alone (DESIGN.md 10)."""
+
+from __future__ import annotations
+
+import socket
+
+import pytest
+from fake_devices import (
+    FAKE_SECRETS,
+    pretend_community_v1,
+    pretend_stock_v1,
+    pretend_unknown_device,
+    pretend_v2,
+)
+from panda_pwr.device_http import DeviceUnreachableError
+from panda_pwr.firmware import DetectedFirmware, FirmwareFamily, detect_firmware
+from panda_pwr.settings import PwrAddress
+from pretend_pwr import PretendPwr, running
+
+
+def detected_at(device: PretendPwr) -> DetectedFirmware | None:
+    with running(device) as served:
+        found = detect_firmware(PwrAddress("127.0.0.1", served.port))
+        assert all(line.startswith("GET ") for line in served.request_lines)
+        return found
+
+
+def test_a_v2_is_recognized_by_its_model() -> None:
+    assert detected_at(pretend_v2()) == DetectedFirmware(FirmwareFamily.V2, "V1.0.0")
+
+
+def test_a_stock_v1_is_recognized_and_only_its_version_is_kept() -> None:
+    found = detected_at(pretend_stock_v1())
+    assert found == DetectedFirmware(FirmwareFamily.STOCK_V1, "V1.0.0.1 Mar  8 2025")
+    assert [secret for secret in FAKE_SECRETS if secret in repr(found)] == []
+
+
+def test_the_community_firmware_is_recognized_before_its_placeholders_pass_for_stock() -> None:
+    found = detected_at(pretend_community_v1())
+    assert found is not None
+    assert found.family == FirmwareFamily.COMMUNITY_V1
+    assert not found.has_readings()
+
+
+def test_a_device_answering_every_path_with_a_page_is_not_recognized() -> None:
+    assert detected_at(pretend_unknown_device()) is None
+
+
+def test_nothing_answering_raises_with_a_sentence_of_ours() -> None:
+    with socket.socket() as unused:
+        unused.bind(("127.0.0.1", 0))
+        closed_port = unused.getsockname()[1]
+    with pytest.raises(DeviceUnreachableError, match="refused the connection"):
+        detect_firmware(PwrAddress("127.0.0.1", closed_port))
