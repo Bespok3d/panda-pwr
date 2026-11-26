@@ -33,7 +33,9 @@ from panda_pwr.websocket_handshake import WebSocketRefusedError, connect_websock
 class ReaderTiming:
     # How long one wait for the device may block before the monitor gets a look in.
     idle_tick_seconds: float = 2.0
-    silence_before_reconnect_seconds: float = 60.0
+    # As long as a reading takes to turn stale (status.py), so a V2 that lost its mains is found
+    # unreachable soon after the page says its readings are old (seen on 2026-11-26 with 60 s).
+    silence_before_reconnect_seconds: float = 30.0
     stock_v1_poll_seconds: float = 5.0
     connect_timeout_seconds: float = 5.0
 

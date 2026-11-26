@@ -6,8 +6,14 @@ from __future__ import annotations
 
 from panda_pwr.firmware import DetectedFirmware, FirmwareFamily
 from panda_pwr.monitor_state import ConnectionState, MonitorSnapshot
+from panda_pwr.readers import ReaderTiming
 from panda_pwr.readings import PowerReading, UsbPort
-from panda_pwr.status import STALE_AFTER_SECONDS, STATE_SUMMARIES, status_document
+from panda_pwr.status import (
+    STALE_AFTER_SECONDS,
+    STALE_WHILE_READING_SUMMARY,
+    STATE_SUMMARIES,
+    status_document,
+)
 
 READING = PowerReading(
     voltage_volts=231.0,
@@ -51,3 +57,15 @@ def test_the_firmware_is_named() -> None:
         "version": "V1.0.0",
         "has_readings": True,
     }
+
+
+def test_a_stale_reading_is_not_summed_up_as_reading() -> None:
+    # Seen on 2026-11-26: the V2 off mains, "Reading the Panda PWR." above 55-second-old readings.
+    fresh = status_document(SNAPSHOT, now=110.0)
+    stale = status_document(SNAPSHOT, now=100.0 + STALE_AFTER_SECONDS + 1)
+    assert fresh["summary"] == STATE_SUMMARIES[ConnectionState.READING]
+    assert stale["summary"] == STALE_WHILE_READING_SUMMARY
+
+
+def test_a_silent_v2_is_given_up_on_by_the_time_its_reading_is_stale() -> None:
+    assert ReaderTiming().silence_before_reconnect_seconds <= STALE_AFTER_SECONDS

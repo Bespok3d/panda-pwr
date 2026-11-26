@@ -6,7 +6,9 @@ a printer, with the date) or **proposed**. Update it in the same change as the c
 Rule Zero applies.
 
 **State (2026-11-26, evening): 0.0.2 (milestone 1, live readings) is written and the gate is
-green; it is not yet installed on a printer. It recognizes the firmware at the address it is given
+green, and it is **installed on Mauricio's U1 and reading his V2** (measured 2026-11-26, his
+screenshots: idle, with a load, and off mains). 0.0.3 fixes what the off-mains test showed (section
+4, milestone 1) and is written, gate green, not yet installed. It recognizes the firmware at the address it is given
 (section 10) and reads a V2 over its WebSocket (3.2) and a V1 on BIQU's firmware over HTTP (3.1),
 read-only. A V1 on the community firmware is recognized and named, not read. Everything about the
 V1 is tested against pretend devices only; the check sheet for Daniel's V1 is outside the repo, in
@@ -30,6 +32,9 @@ User stories (proposed):
    idle all night.
 4. Later, not in this plugin: switching the printer back ON from the Bespok3d app (the printer cannot
    do that, it is off). An app feature, Lucio's call.
+5. As a printer owner, I want the readings kept for a number of days I choose, as charts (voltage,
+   current, power, energy) and live gauges on the page, and as JSON anyone can fetch (Grafana, say),
+   so I can see how my printers use power over time. (Mauricio, 2026-11-26; section 12.)
 
 ## 2. The one hazard that shapes everything
 
@@ -151,10 +156,11 @@ resolve on the U1.** The U1's system Python runs a standard-library WebSocket cl
 
 | Milestone | What | Proves | State |
 | --- | --- | --- | --- |
-| 0 | Installs; a supervised service serves `/panda-pwr/` and `/panda-pwr/health`; nothing talks to the PWR | The plugin's plumbing on a U1 | Written as 0.0.1. **Installed on Mauricio's U1 by 2026-11-25 (measured, his paste): `/panda-pwr/health` answered `{"service": "panda-pwr", "version": "0.0.1", "status": "ok"}`.** Not yet reported: the page's installed sentence, the service back after a power cycle, an uninstall that leaves nothing. Passed when those three are seen |
-| 1 | The page shows live readings (story 1) as the PWR pushes them; "PWR not reachable" and a stale reading said plainly | The V2's WebSocket from the printer's network; a stock V1 over HTTP | **Written as 0.0.2 (2026-11-26), gate green, not yet on a printer.** The firmware is recognized first (section 10). V2: one long-lived connection to `/ws`; from every message only `pwr_info` and `settings.fw_version` are kept, the rest dropped at once; the pushes taken; after 60 s of silence the connection is opened again (the dump on connect brings a fresh reading). Stock V1: `GET /update_ele_data` every 5 s. A reading older than 30 s is shown as stale; after a failure the next try waits 2, 4, 8 s and so on up to 60 s. Read-only: nothing is sent but WebSocket control frames (a pong, a close). Community firmware: recognized, named, not read. `/status` serves the same as the page, as JSON. **Passed when seen on hardware:** on Mauricio's U1 with his V2 (readings change with a load; unplugging the V2's network shows unreachable, then recovers), and on Daniel's V1 (his check sheet) |
+| 0 | Installs; a supervised service serves `/panda-pwr/` and `/panda-pwr/health`; nothing talks to the PWR | The plugin's plumbing on a U1 | Written as 0.0.1. **Installed on Mauricio's U1 by 2026-11-25 (measured, his paste): `/panda-pwr/health` answered `{"service": "panda-pwr", "version": "0.0.1", "status": "ok"}`.** The page's installed sentence seen on 0.0.2 (2026-11-26, his screenshot: "Version 0.0.2 is installed and running."). **Power cycle, measured 2026-11-26:** the U1 rebooted with 0.0.2 installed; the page answered 502 at first (nginx up before the service) and worked on a refresh. A friendlier "starting" answer is an idea, not planned (an nginx change, untestable in the VM). **Uninstall, measured 2026-11-26:** no `panda-pwr` process left (`pgrep`); `/panda-pwr/health` through nginx answered 200, which proves nothing: with the location gone, the request falls through to Fluidd's page (he was sent to Fluidd in a browser). The right checks are that the answer is Fluidd's HTML, not our JSON, that nothing listens on 8098, and that the plugin's directory is gone. Passed when those are seen |
+| 1 | The page shows live readings (story 1) as the PWR pushes them; "PWR not reachable" and a stale reading said plainly | The V2's WebSocket from the printer's network; a stock V1 over HTTP | **Written as 0.0.2 (2026-11-26), gate green. Installed on Mauricio's U1 the same evening and reading his V2 (measured, his screenshot):** "Reading the Panda PWR.", the V2 found as "Panda PWR V2, BIQU firmware V1.0.0", 233.1 V, 0.003 A, 0.2 W (the meter's floor, nothing on its output), 0.000 kWh, printer power, USB-A and USB-C on. **With a load** (his pen plotter, idle): 230.6 V, 0.082 A, 5.7 W, so the readings follow a load. **Off mains** (load off, the V2 unplugged): after 55 s the page showed "These readings are 55 seconds old: not current." but still "Reading the Panda PWR." at the top, because the connection stays open when the V2 loses power and was only given up after 60 s of silence. **0.0.3** says at the top that the readings stopped, and gives up after 30 s (the stale limit), with a test for each. What the page said after that, and the recovery when the V2 came back, were not reported. The firmware is recognized first (section 10). V2: one long-lived connection to `/ws`; from every message only `pwr_info` and `settings.fw_version` are kept, the rest dropped at once; the pushes taken; after 60 s of silence the connection is opened again (the dump on connect brings a fresh reading). Stock V1: `GET /update_ele_data` every 5 s. A reading older than 30 s is shown as stale; after a failure the next try waits 2, 4, 8 s and so on up to 60 s. Read-only: nothing is sent but WebSocket control frames (a pong, a close). Community firmware: recognized, named, not read. `/status` serves the same as the page, as JSON. **Passed when seen on hardware:** on Mauricio's U1 with his V2, still to see on 0.0.3: losing the V2 shows "not reachable" within about 35 s, and the readings come back by themselves when it returns; and on Daniel's V1 (his check sheet) |
 | 2 | USB port as a Moonraker power device (story 2), `locked_while_printing: True` | Moonraker's `http` power type on the U1 | Not started. On the V2 there are two USB ports (A and C), and Moonraker's `http` type cannot speak WebSocket, so the device would point at our own service on loopback, which sends `sw_usba` or `sw_usbc` (proposed) |
 | 3 | Safe power-off after a print (story 3), off by default | The whole hazard of section 2, on hardware, many times | Not started |
+| History | Story 5: readings kept for a chosen number of days, charts and gauges on the page, a JSON API (section 12) | Storage on the U1 without wearing its flash | Proposed 2026-11-26 (Mauricio); where it goes in the order is his call |
 | Later | Energy per print (meter at start and at end, kept with the print's name); a Fluidd tile | | |
 
 Milestone 3 is the only one with risk; it gets its own checks (section 9) and a long `experiment`
@@ -394,3 +400,35 @@ Made on 2026-11-26 (Mauricio):
   The community firmware's maintainer reviews its module.
 - **When to split after all:** if a firmware grows features the others cannot express, so that the
   page and settings diverge a lot, it gets its own plugin on the same shared core.
+
+## 12. History, charts, gauges and an API (story 5, proposed)
+
+Mauricio's idea (2026-11-26): keep the readings, chart them (voltage, current, power, energy), show
+live gauges, make the number of days kept a setting, and open an API so people can fetch the data
+as JSON, for Grafana for example. Everything below is proposed.
+
+- **What is kept.** Not every push (every 4 to 12 s on the V2): one row a minute with the minimum,
+  average and maximum of voltage, current and power, and the energy counter at the end of the
+  minute, plus the switch states. At 30 days that is 43,200 rows, a few megabytes.
+- **Where.** In the plugin's declared data directory (`install.data`, kept across updates, removed
+  with the plugin). `sqlite3` from Python's standard library if the U1's Python has it (a read-only
+  check: `python3 -c "import sqlite3"` on the U1); otherwise one compact file a day, which also makes
+  pruning by day trivial.
+- **The flash.** The U1 stores on flash, so writes are batched: rows are held in memory and written
+  every few minutes, not on every push. A power cut loses at most those minutes. Measure the
+  write rate on the printer before shipping.
+- **Setting:** `HISTORY_DAYS` (`number`, default 7 proposed, 0 for none). Pruned once an hour.
+- **API**, read-only GETs, unguarded like the page (they show what the page shows):
+  `/panda-pwr/history?from=<iso>&to=<iso>&step=<seconds>` answers JSON rows; `/status` already gives
+  the live reading. For Grafana, a JSON API needs a plugin such as Infinity; a Prometheus-style
+  `/panda-pwr/metrics` (the live values as text, Prometheus keeps the history) is worth offering
+  next to it, since that is what most Grafana setups scrape. His call.
+- **Charts and gauges** drawn by the page itself (inline SVG and a little script, no libraries from
+  the internet), reading `/history` and `/status`. The page stops reloading itself and fetches
+  instead.
+- **Energy counter resets.** The V2's `eng_usage` and the V1's `ele` can drop to zero (a reset from
+  the device's own page or BIQU's app). Usage over a period is summed from the increases, so a
+  reset does not show as negative use.
+- **Tests:** rows from pushes, pruning by days, a counter reset, the API's shape and limits, and the
+  write rate (no write per push).
+- **Fits with "Later":** energy per print is a query over the same history.

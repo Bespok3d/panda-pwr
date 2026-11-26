@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.0.3
+
+When a Panda PWR stops sending readings, the page now says so at the top instead of still saying
+"Reading the Panda PWR." above readings it has marked as old, and the plugin gives up on the silent
+connection after 30 seconds instead of 60, so a Panda PWR that lost its power is reported as not
+reachable about half a minute sooner. Both were seen on a real Panda PWR V2 taken off the mains.
+
 ## 0.0.2
 
 Live readings. Enter your Panda PWR's IP address in this plugin's settings, and its page shows the

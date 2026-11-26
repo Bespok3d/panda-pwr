@@ -35,15 +35,28 @@ STATE_SUMMARIES = {
 }
 
 
+# Still connected, nothing new: "Reading the Panda PWR." over a stale reading contradicted itself.
+STALE_WHILE_READING_SUMMARY = (
+    "The Panda PWR has stopped sending readings. Checking whether it is still there."
+)
+
+
 def status_document(snapshot: MonitorSnapshot, now: float) -> dict[str, Any]:
+    reading = reading_document(snapshot.reading, now)
     return {
         "state": snapshot.state.value,
-        "summary": STATE_SUMMARIES[snapshot.state],
+        "summary": summary_for(snapshot.state, reading),
         "address": snapshot.address,
         "firmware": firmware_document(snapshot.firmware),
-        "reading": reading_document(snapshot.reading, now),
+        "reading": reading,
         "problem": snapshot.problem,
     }
+
+
+def summary_for(state: ConnectionState, reading: dict[str, Any] | None) -> str:
+    if state == ConnectionState.READING and reading is not None and reading["stale"]:
+        return STALE_WHILE_READING_SUMMARY
+    return STATE_SUMMARIES[state]
 
 
 def firmware_document(firmware: DetectedFirmware | None) -> dict[str, Any] | None:
