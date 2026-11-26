@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.0.6
+
+Removes a setting from the USB switches that the Moonraker on a Snapmaker U1 does not know, and
+warned about at every start (and says it will one day refuse to start over). Without it, a USB port
+switched on the Panda PWR itself shows in Fluidd and Mainsail only when Moonraker next asks for the
+state, not within 10 seconds as intended. Switching from Fluidd and Mainsail is unchanged.
+
 ## 0.0.5
 
 The USB switches from 0.0.4 did not appear in Fluidd and Mainsail: Moonraker refused to load them,

@@ -30,13 +30,19 @@ def test_there_are_exactly_the_two_usb_devices() -> None:
     assert fragment().sections() == ["power panda_pwr_usb_a", "power panda_pwr_usb_c"]
 
 
-def test_every_device_is_locked_while_printing_and_polled() -> None:
+def test_every_device_is_locked_while_printing() -> None:
     for section in fragment().values():
         if section.name == "DEFAULT":
             continue
         assert section["type"] == "http"
         assert section.getboolean("locked_while_printing") is True
-        assert float(section["poll_interval"]) >= 1.0
+
+
+def test_no_option_the_u1_s_moonraker_does_not_know() -> None:
+    # Measured 2026-11-26 on a U1: "Unparsed config option 'poll_interval: 10'", which its Moonraker
+    # says will one day be a startup error.
+    for section in fragment().values():
+        assert "poll_interval" not in section
 
 
 def test_every_url_is_a_route_the_service_serves_on_its_port() -> None:
