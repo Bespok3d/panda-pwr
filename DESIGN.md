@@ -43,7 +43,7 @@ runs kills Klipper, Moonraker and the Bespok3d daemon mid-write and risks the U1
 
 ## 3. How it talks to the Panda PWR
 
-### 3.1 The V1 (read, never measured)
+### 3.1 The V1 (read; stock firmware measured 2026-11-26)
 
 Read (BIQU's `pwr_api.md` in `bigtreetech/PandaPWR`, written for V1):
 
@@ -54,8 +54,34 @@ Read (BIQU's `pwr_api.md` in `bigtreetech/PandaPWR`, written for V1):
 | `GET http://<pwr>/get_power` | The same values in a binary frame with a CRC16. Not used |
 
 - **No authentication** on the device: anything on the LAN can switch it. The store page says so.
-- ~~V2 is inferred to answer the same calls~~: **wrong, measured 2026-11-26** (3.2). Daniel's V1
-  has not been measured; until it is, the V1 column is BIQU's word only.
+- ~~V2 is inferred to answer the same calls~~: **wrong, measured 2026-11-26** (3.2).
+- **Measured on a friend's V1 on 2026-11-26, which runs community firmware, not BIQU's**
+  (`pwr-probe.py`, read-only, relayed by Mauricio). Its page says firmware `0.0.1rc1`, and an
+  inactive slot holding `dragonpwr` (a build id follows); no public source for it was found. So
+  what follows is what that firmware does, which may differ from BIQU's stock V1 firmware in
+  anything below: `GET /update_ele_data` answers JSON with exactly the documented keys,
+  **mixed types**: `countdown_state`, `power_state`, `usb_state` and the readings are numbers,
+  `auto_poweroff` and `countdown` are **strings** (`"0"`). All readings were 0 with `power_state` 1
+  (whether it was on mains or carried a load was not said). **Every other path read
+  (`/device-info`, `/auth/status`, `/get_state`, `/get_power`, `/`) answers 200 with the same
+  49558-byte HTML page**: a catch-all serving the web UI, so `/get_power` gave no binary frame on a
+  GET. `/ws` answers **400 Bad Request** to a WebSocket handshake (something is there, or the
+  catch-all refuses an upgrade; not known). `/set` was not tried (it writes). The friend, who knows
+  that firmware, adds (his report, not measured here): on it `voltage`, `current`, `power` and
+  `ele` in `/update_ele_data` are **placeholders, not measured zeros**, and its own read-only API is
+  `/api/v2/info` and `/api/v2/state`.
+- **Measured on the same V1 after reflashing BIQU's stock firmware, 2026-11-26** (`pwr-probe.py`,
+  read-only; the friend's written report, relayed by Mauricio). Firmware `V1.0.0.1 Mar  8 2025`:
+
+  | Request | Answer |
+  | --- | --- |
+  | `GET /update_ele_data` | 200 JSON, the documented keys, the same mixed types (`auto_poweroff` and `countdown` strings); real readings (voltage 118 on US mains; `ele` 0.242313, its unit not established); `power_state` 1, `usb_state` 0 |
+  | `GET /get_state` | 200 JSON: `fw_version`, `connected` (a string), `ap_ssid`, **`ap_pwd` (its setup hotspot's password, in plain text)**, `sta_ip` |
+  | `GET /get_power` | 200 `application/octet-stream`, 67 bytes: `AA 01 3C 00`, the device's address as text padded to 19 bytes, then little-endian 32-bit floats: 118.44 (voltage), 0, 0, 0.2423 (energy, matching `ele`), 58.83 (inferred: the frequency), then the switch bytes. Decoded here from the first 63 bytes only; the end of the frame and its check were not seen |
+  | `GET /device-info`, `GET /auth/status` | 302 to `/` |
+  | `GET /` | 200, the dashboard (26,913 bytes) |
+  | WebSocket `/ws` | 302, not upgraded |
+
 - `factory=1` and `reset_usage=1` are never sent by the plugin (destructive). `power=0` is never sent
   (section 2). `power=1` is not needed (if the printer is running, it is on).
 
@@ -252,7 +278,9 @@ checks 2b and 3 not run; check 4, firmware V1.0.0 on its Settings page, rating n
 
 Still to run, read-only unless said:
 
-- Daniel's V1: check 1 below, and `GET /device-info` (expected: not there).
+- ~~A V1 on BIQU's stock firmware~~: measured 2026-11-26 (3.1), idle. Still open on the stock V1:
+  readings under a load, and the countdown calls (write; only with nothing on the main output).
+  On the community firmware: what `/api/v2/info` and `/api/v2/state` answer.
 - The V2 on mains with nothing on its output: which button was pressed besides A-1 and C-1 on
   2026-11-26 (`sw_power` stayed 1 in every push), and whether a press is pushed at once or at the
   next push (note the press times).
@@ -294,8 +322,21 @@ armed and cancelled with nothing plugged into the main output.
 - ~~V2 vs V1 API (check 1)~~: answered 2026-11-26, they differ (3.2). V2's rating (check 4).
 - **V1 and V2 in one plugin:** tell them apart by `GET /device-info` (answers on the V2) or by a
   `select` setting. Proposed: by `/device-info`, so nobody has to know which one they have.
+  **Measured 2026-11-26: a V1 on community firmware (3.1) answers `/device-info` with 200** (its
+  HTML catch-all) **and stock V1 with 302**, so the test is "200 with JSON whose `model` is
+  `PandaPWRV2`", never the status code alone, and every answer is parsed only when its
+  `Content-Type` is JSON. Then: `GET /get_state` answering JSON with a `fw_version` means stock V1;
+  `/api/v2/info` answering means the community firmware (its format not seen yet). Proposed: detect
+  the firmware family first, and never read the community firmware's placeholders as readings.
+- ~~A V1 on community firmware: in this plugin or its own?~~ Decided 2026-11-26: in this plugin
+  (section 11).
+- **Telling BIQU** that `panda-pwr` also supports the community firmware on the V1, before it ships
+  that support, since the plugin carries their product's name under a sponsorship. Mauricio sees it
+  as a chance to talk to BIQU about that firmware too.
 - **The V2's countdown:** which `pwr_info` fields arm the cut, whether `sw_auto_power_off` cuts at
   zero, whether it survives a PWR reboot. Measured only with nothing on the main output.
+- **Stock V1, `/get_state`:** it gives the setup hotspot's password to anything on the LAN. The
+  plugin never reads `/get_state` beyond `fw_version`, and never logs it (as with the V2's dump).
 - **The security of the V2's open page:** the Wi-Fi password in the WebSocket's first message, and
   firmware upload from the page, both open to the LAN while High Security is off. Tell BIQU (the
   thank-you message in handoff file 19 is still unsent). If the plugin is to work with High
@@ -314,3 +355,22 @@ armed and cancelled with nothing plugged into the main output.
   (Snapmaker's own shutdown path, a `sync`)? If Moonraker cannot, this is an adapter (jinni) question
   for Lucio, not a script in the plugin.
 - Story 4 (power on from the app): who owns it, and does the app have the PWR's address.
+
+## 11. Decisions
+
+Made on 2026-11-26 (Mauricio):
+
+- **One plugin for every Panda PWR firmware family**, not one plugin per firmware: BIQU's stock V1
+  (HTTP, 3.1), the V2 (WebSocket, 3.2), and the V1 on community firmware (`dragonpwr`, its own
+  `/api/v2`, 3.1). An exception to the B3 habit of giving a replaced firmware its own plugin (as
+  Dragon Breath), for these reasons: the safe power-off and its hazard rules exist once, never in
+  two copies that can drift; firmware detection is needed for V1 against V2 anyway; a user need not
+  know what is on the device; and the community firmware's maintainer is at hand to review its part.
+- **Shape (proposed with the decision):** one shared core (service, page, settings, the power-off
+  sequence and its refusals) over one small protocol module per firmware family, each saying what
+  it can do; the page shows only the controls the detected firmware supports, and names the
+  firmware it found. Detection as in section 10. Community firmware support is marked experimental
+  while that firmware is a release candidate, and refuses an API version it does not know.
+  The community firmware's maintainer reviews its module.
+- **When to split after all:** if a firmware grows features the others cannot express, so that the
+  page and settings diverge a lot, it gets its own plugin on the same shared core.
