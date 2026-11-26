@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.7
+
+Switching a USB port from Fluidd or Mainsail failed with "Error Setting Device Status": Moonraker
+on the Snapmaker U1 will not send a switch request without a body, so the request never left the
+printer. The switches now send one. Nothing was ever switched by the earlier versions.
+
 ## 0.0.6
 
 Removes a setting from the USB switches that the Moonraker on a Snapmaker U1 does not know, and

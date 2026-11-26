@@ -1,7 +1,7 @@
 {
   "name": "panda-pwr",
   "title": "Panda PWR",
-  "version": "0.0.6",
+  "version": "0.0.7",
   "description": "Brings the BIQU Panda PWR smart power controller into your printer's web interface.\n\nIts page shows your Panda PWR's live readings: voltage, current, power, the energy used, and whether the printer's power and the USB ports are on. Its USB ports show as switches in Fluidd and Mainsail, locked while a print runs, so a light or a small accessory can follow the printer. It works with the Panda PWR V2 and with a V1 on BIQU's own firmware, and finds out by itself which one you have. A V1 on the community firmware is recognized but not read yet. Enter the Panda PWR's IP address in this plugin's settings.\n\nSwitching the printer off safely after a print comes in a later version.\n\nIt never cuts the power to a running printer. The Panda PWR feeds the printer's own computer, so the plugin has no switch for the printer's power, and the only way it will ever switch the printer off is after a clean shutdown, and only if you turn that on.",
   "tagline": "Your Panda PWR's live readings and USB switches, in your printer's web interface.",
   "category": "system",

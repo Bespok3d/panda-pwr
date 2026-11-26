@@ -78,3 +78,14 @@ def test_expressions_use_moonraker_s_single_braces() -> None:
     for section in fragment().values():
         if section.name != "DEFAULT":
             assert section["response_template"].strip().endswith('{response.json()["state"]}')
+
+
+def test_every_switch_is_posted_with_a_body() -> None:
+    # Measured 2026-11-26 on a U1: a POST without a body never left Moonraker, its HTTP client
+    # raised "Body must not be None for method POST" and Fluidd said "Error Setting Device Status".
+    for section in fragment().values():
+        if section.name == "DEFAULT":
+            continue
+        request = section["request_template"]
+        assert 'set_method("POST")' in request
+        assert "set_body(" in request.split('set_method("POST")', 1)[1].split("{% endif %}", 1)[0]
