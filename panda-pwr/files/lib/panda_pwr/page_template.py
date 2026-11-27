@@ -47,6 +47,10 @@ HISTORY_TEMPLATE = """<section id="history" aria-labelledby="history-title">
 <figure class="chart" data-quantity="power_watts" data-unit="W" data-decimals="1"
  data-from-zero="true"><figcaption>Power, watts: average, with the lowest and highest
  in each step</figcaption><div class="plot"></div></figure>
+<p class="note" id="average-power-note" hidden>The average power comes from the Panda PWR's
+own energy count, which stays right when the load pulses, as a heated bed does. On the shorter
+periods each point averages the 15 minutes around it; the band shows the lowest and highest
+readings.</p>
 <figure class="chart" data-quantity="voltage_volts" data-unit="V" data-decimals="1"
  data-from-zero="false"><figcaption>Voltage, volts</figcaption><div class="plot"></div></figure>
 <figure class="chart" data-quantity="current_amps" data-unit="A" data-decimals="3"

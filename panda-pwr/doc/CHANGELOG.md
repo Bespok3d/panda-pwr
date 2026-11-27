@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.0.11
+
+The average power in the history is now worked out from the Panda PWR's own energy counter, the
+energy it counted divided by the time, instead of averaging the readings it sends. On a Bambu P1S
+printing a Benchy, the readings' average showed 72 W where the counter showed 100 W: averaging the
+readings reads low while the load pulses, as a heated bed does. On a steady load the two agree, so
+nothing changes there.
+
+The counter moves in small steps (about 13 W over a single minute on a V2), so on the shorter
+periods each point of the power chart averages the 15 minutes around it, and the **Average power**
+tile is the energy used over the whole period divided by its length. The band on the chart is still
+the lowest and highest readings, so a short surge such as a bed heating up still shows. A note under
+the power chart says where the average comes from. `/panda-pwr/history` carries
+`average_power_watts` and `average_power_from` for tools that read it.
+
+On a V1 the average is still taken from the readings, because its energy unit is not confirmed yet.
+
 ## 0.0.10
 
 Three fixes, all found by the first check on a real Panda PWR V1 (stock BIQU firmware), which

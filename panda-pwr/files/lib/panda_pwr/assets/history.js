@@ -22,9 +22,10 @@
     message.hidden = !text;
   }
 
-  function averagePower(rows) {
-    const samples = rows.reduce((sum, row) => sum + row.samples, 0) || 1;
-    return rows.reduce((sum, row) => sum + row.power_watts.avg * row.samples, 0) / samples;
+  function averagePower(historyDocument) {
+    // Worked out by the service, from the Panda PWR's energy counter where it can be trusted.
+    const watts = historyDocument.average_power_watts;
+    return watts === null || watts === undefined ? "no value" : `${watts.toFixed(1)} W`;
   }
 
   function energyUnit(historyDocument) {
@@ -36,7 +37,7 @@
     const rows = historyDocument.rows;
     const tiles = [
       ["Energy used", `${historyDocument.energy_used_kwh.toFixed(3)} ${energyUnit(historyDocument)}`],
-      ["Average power", `${averagePower(rows).toFixed(1)} W`],
+      ["Average power", averagePower(historyDocument)],
       ["Highest power", `${Math.max(...rows.map((row) => row.power_watts.max)).toFixed(1)} W`],
     ];
     const holder = document.getElementById("history-tiles");
@@ -99,6 +100,8 @@
     }
     say("");
     document.getElementById("energy-unit-note").hidden = historyDocument.energy_unit_confirmed !== false;
+    document.getElementById("average-power-note").hidden =
+      historyDocument.average_power_from !== "energy counter";
     drawTiles(historyDocument);
     drawCharts(historyDocument);
     drawTable(historyDocument);

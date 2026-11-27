@@ -55,6 +55,13 @@ every reading, to spare the printer's storage, so a power cut can lose the last 
   seconds. Each row says how much
   energy was used in it; a reset of the Panda PWR's own energy counter is not counted as negative
   use. Grafana reads it through its Infinity plugin.
+- **Average power** in the history (each row's `power_watts.avg`, and `average_power_watts` for the
+  whole period) is worked out from the Panda PWR's own energy counter: the energy it counted,
+  divided by the time. Averaging the readings themselves reads low when the load pulses, as a heated
+  bed does (29% low on a test print). The counter moves in small steps, so a step shorter than 15
+  minutes takes its average over the 15 minutes around it. The lowest and highest are still the
+  readings. `average_power_from` says which was used: on a V1, whose energy unit is not confirmed
+  yet, it is still the readings.
 - `http://<printer>/panda-pwr/metrics` gives the live reading in Prometheus' format, for the many
   Grafana setups that scrape Prometheus. A reading that is not current is left out, so graphs show
   a gap rather than an old value.

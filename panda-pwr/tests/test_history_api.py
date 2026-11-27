@@ -72,7 +72,8 @@ def test_rows_are_grouped_by_step_and_energy_survives_a_counter_reset() -> None:
         minute_row(EVENING + 120, 100.0, 0.01),  # the counter was reset
         minute_row(EVENING + 180, 100.0, 0.03),
     ]
-    document = history_document(rows, HistoryQuery(EVENING, EVENING + 240, 120))
+    # As a V1 (unit not confirmed), so the average is still the readings': that is what this holds.
+    document = history_document(rows, HistoryQuery(EVENING, EVENING + 240, 120), False)
     first, second = document["rows"]
     assert first["time"] == "2026-11-26T20:00:00Z"
     assert first["power_watts"] == {"min": 99.0, "avg": 150.0, "max": 301.0}
