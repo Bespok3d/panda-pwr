@@ -54,6 +54,8 @@ HISTORY_TEMPLATE = """<section id="history" aria-labelledby="history-title">
 <figure class="chart" data-quantity="energy_used_kwh" data-unit="kWh" data-decimals="3"
  data-kind="bars"><figcaption>Energy used in each step, kWh</figcaption>
 <div class="plot"></div></figure>
+<p class="note" id="energy-unit-note" hidden>This Panda PWR's energy unit is not yet confirmed:
+kWh is assumed.</p>
 <details><summary>The history as a table</summary><div class="table-wrap">
 <table id="history-table"></table></div></details>
 <noscript><p class="note">The charts need JavaScript.</p></noscript>

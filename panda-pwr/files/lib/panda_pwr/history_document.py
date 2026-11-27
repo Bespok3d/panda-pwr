@@ -22,7 +22,9 @@ def energy_increase(previous: float | None, current: float) -> float:
     return current - previous if current >= previous else current
 
 
-def history_document(rows: list[MinuteRow], query: HistoryQuery) -> dict[str, Any]:
+def history_document(
+    rows: list[MinuteRow], query: HistoryQuery, energy_unit_confirmed: bool | None = None
+) -> dict[str, Any]:
     used_by_minute = energy_used_by_minute(rows)
     buckets = [
         bucket_document(query.first + index * query.step, list(bucket), used_by_minute)
@@ -32,6 +34,9 @@ def history_document(rows: list[MinuteRow], query: HistoryQuery) -> dict[str, An
         "from": iso_time(query.first),
         "to": iso_time(query.before),
         "step_seconds": query.step,
+        # False for a V1, whose energy unit is assumed to be kWh and not yet confirmed; None when
+        # no firmware is recognized right now.
+        "energy_unit_confirmed": energy_unit_confirmed,
         "energy_used_kwh": round(sum(used_by_minute.values()), 6),
         "rows": buckets,
     }

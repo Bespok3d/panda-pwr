@@ -84,3 +84,26 @@ class MinuteRollup:
         )
         self._start_over()
         return row
+
+
+def combined_spread(
+    earlier: Spread, earlier_samples: int, later: Spread, later_samples: int
+) -> Spread:
+    samples = earlier_samples + later_samples or 1
+    average = (earlier.average * earlier_samples + later.average * later_samples) / samples
+    return Spread(min(earlier.lowest, later.lowest), average, max(earlier.highest, later.highest))
+
+
+def combined_minute(earlier: MinuteRow, later: MinuteRow) -> MinuteRow:
+    """One minute seen in two parts, as when the service stops and starts again within it: the
+    spreads combined, the energy counter and switches as the later part last saw them."""
+    return MinuteRow(
+        minute_start=later.minute_start,
+        samples=earlier.samples + later.samples,
+        voltage=combined_spread(earlier.voltage, earlier.samples, later.voltage, later.samples),
+        current=combined_spread(earlier.current, earlier.samples, later.current, later.samples),
+        power=combined_spread(earlier.power, earlier.samples, later.power, later.samples),
+        energy_kwh=later.energy_kwh,
+        main_output_on=later.main_output_on,
+        usb_ports=later.usb_ports,
+    )

@@ -11,12 +11,25 @@ from http import HTTPStatus
 from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 
+from panda_pwr.firmware import FirmwareFamily
 from panda_pwr.history_document import history_document
 from panda_pwr.history_query import HistoryQueryError, history_query
 from panda_pwr.metrics import METRICS_CONTENT_TYPE, metrics_text
+from panda_pwr.protocols import STOCK_V1_READING_KEYS, V2_READING_KEYS
 
 if TYPE_CHECKING:
     from panda_pwr.server import PandaPwrRequestHandler
+
+# The V1's caveat follows it into the history (Daniel's V1 check, 2026-11-27, finding F03).
+ENERGY_UNIT_CONFIRMED = {
+    FirmwareFamily.V2: V2_READING_KEYS.energy_unit_confirmed,
+    FirmwareFamily.STOCK_V1: STOCK_V1_READING_KEYS.energy_unit_confirmed,
+}
+
+
+def energy_unit_confirmed(handler: PandaPwrRequestHandler) -> bool | None:
+    firmware = handler.server.monitor.snapshot().firmware
+    return None if firmware is None else ENERGY_UNIT_CONFIRMED.get(firmware.family)
 
 
 def serve_history(handler: PandaPwrRequestHandler) -> None:
@@ -30,7 +43,8 @@ def serve_history(handler: PandaPwrRequestHandler) -> None:
         handler.respond_json(HTTPStatus.BAD_REQUEST, {"error": str(refusal)})
         return
     rows = recorder.rows_between(query.first, query.before)
-    handler.respond_json(HTTPStatus.OK, history_document(rows, query))
+    document = history_document(rows, query, energy_unit_confirmed(handler))
+    handler.respond_json(HTTPStatus.OK, document)
 
 
 def serve_metrics(handler: PandaPwrRequestHandler) -> None:

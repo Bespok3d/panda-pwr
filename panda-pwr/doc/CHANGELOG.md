@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.0.10
+
+Three fixes, all found by the first check on a real Panda PWR V1 (stock BIQU firmware), which
+otherwise recognized the V1 and matched its readings:
+
+- The history no longer breaks when the service is run by hand with a database path relative to the
+  current folder. The charts and `/panda-pwr/history` failed as soon as the first rows were written.
+  On a printer the path is always absolute, so the printer was not affected.
+- Stopping and starting the service within the same minute no longer replaces that minute's stored
+  readings with the few taken after the restart: the two parts are combined.
+- On a V1, whose energy unit is not yet confirmed, the history now says so too (the energy tile, the
+  energy chart, its tooltip and the table), as the live reading already did. `/panda-pwr/history`
+  carries `energy_unit_confirmed` for tools that read it.
+
 ## 0.0.9
 
 The page now shows the history as charts: power, voltage and current (the average, with a band from

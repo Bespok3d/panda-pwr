@@ -19,7 +19,7 @@ from pathlib import Path
 
 from panda_pwr.history_settings import read_history_days
 from panda_pwr.history_store import forget_before, read_rows, write_rows
-from panda_pwr.minute_rollup import MinuteRollup, MinuteRow
+from panda_pwr.minute_rollup import MinuteRollup, MinuteRow, combined_minute
 from panda_pwr.readings import PowerReading
 
 _log = logging.getLogger("bespok3d.panda_pwr")
@@ -43,7 +43,7 @@ class HistoryRecorder:
         timing: HistoryTiming | None = None,
         clock: Callable[[], float] = time.time,
     ) -> None:
-        self.database = database
+        self.database = database.resolve()
         self._settings_path = settings_path
         self._timing = timing or HistoryTiming()
         self._clock = clock
@@ -93,9 +93,8 @@ class HistoryRecorder:
         """Written rows and the finished minutes not yet written, in order."""
         with self._lock:
             held = [row for row in self._unwritten if first <= row.minute_start < before]
-        written = read_rows(self.database, first, before)
-        known = {row.minute_start for row in held}
-        return sorted(
-            [row for row in written if row.minute_start not in known] + held,
-            key=lambda row: row.minute_start,
-        )
+        by_minute = {row.minute_start: row for row in read_rows(self.database, first, before)}
+        for row in held:
+            stored = by_minute.get(row.minute_start)
+            by_minute[row.minute_start] = row if stored is None else combined_minute(stored, row)
+        return [by_minute[minute_start] for minute_start in sorted(by_minute)]

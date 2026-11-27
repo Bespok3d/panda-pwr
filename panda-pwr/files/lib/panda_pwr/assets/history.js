@@ -27,10 +27,15 @@
     return rows.reduce((sum, row) => sum + row.power_watts.avg * row.samples, 0) / samples;
   }
 
+  function energyUnit(historyDocument) {
+    // A V1's energy unit is assumed, not confirmed; it says so wherever energy is shown.
+    return historyDocument.energy_unit_confirmed === false ? "kWh (unit not yet confirmed)" : "kWh";
+  }
+
   function drawTiles(historyDocument) {
     const rows = historyDocument.rows;
     const tiles = [
-      ["Energy used", `${historyDocument.energy_used_kwh.toFixed(3)} kWh`],
+      ["Energy used", `${historyDocument.energy_used_kwh.toFixed(3)} ${energyUnit(historyDocument)}`],
       ["Average power", `${averagePower(rows).toFixed(1)} W`],
       ["Highest power", `${Math.max(...rows.map((row) => row.power_watts.max)).toFixed(1)} W`],
     ];
@@ -51,9 +56,10 @@
 
   function drawCharts(historyDocument) {
     section.querySelectorAll("figure.chart").forEach((figure) => {
+      const energy = figure.dataset.quantity === "energy_used_kwh";
       const options = {
         quantity: figure.dataset.quantity,
-        unit: figure.dataset.unit,
+        unit: energy ? energyUnit(historyDocument) : figure.dataset.unit,
         decimals: Number(figure.dataset.decimals),
         fromZero: figure.dataset.fromZero === "true",
         label: figure.querySelector("figcaption").textContent,
@@ -67,7 +73,7 @@
     const table = document.getElementById("history-table");
     table.textContent = "";
     const headings = ["Time", "Power, average (W)", "Power, highest (W)", "Voltage (V)",
-      "Current (A)", "Energy used (kWh)"];
+      "Current (A)", `Energy used (${energyUnit(historyDocument)})`];
     const rows = [headings, ...historyDocument.rows.map((row) => [
       charts.momentLabel(Date.parse(row.time) / 1000), row.power_watts.avg.toFixed(1),
       row.power_watts.max.toFixed(1), row.voltage_volts.avg.toFixed(1),
@@ -92,6 +98,7 @@
       return;
     }
     say("");
+    document.getElementById("energy-unit-note").hidden = historyDocument.energy_unit_confirmed !== false;
     drawTiles(historyDocument);
     drawCharts(historyDocument);
     drawTable(historyDocument);
