@@ -545,6 +545,17 @@ Made on 2026-11-26 (Mauricio):
 - **When to split after all:** if a firmware grows features the others cannot express, so that the
   page and settings diverge a lot, it gets its own plugin on the same shared core.
 
+Made on 2026-11-27 (Mauricio), on what the versions mean:
+
+- **0.1.0 is the first release**, tied to what is shipped and checked, not to answers: live readings
+  (milestone 1), the USB switches (2) and the history (2b) on the V2, a stock V1 and a V1 on
+  DragonPWR. Before it: the USB switch seen refused while printing, history pruning by days seen on
+  the U1, DragonPWR read (after Daniel's live run), and BIQU told that the plugin supports the
+  community firmware (section 10).
+- **0.2.0 is the safe power-off** (milestone 3, section 5), in the `experiment` channel, off by
+  default. It waits on a host shutdown in the daemon and the U1's jinni (5.1) and needs many cuts on
+  hardware, so it is kept out of 0.1.0 and cannot hold it back.
+
 ## 12. History, charts, gauges and an API (story 5, milestone 2b; storage and API written as 0.0.8)
 
 Mauricio's idea (2026-11-26): keep the readings, chart them (voltage, current, power, energy), show
