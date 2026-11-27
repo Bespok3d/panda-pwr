@@ -5,7 +5,8 @@ Prometheus (Mauricio's choice, 2026-11-26). Prometheus keeps its own history.
 
 A reading that is missing or stale is left out entirely, so a graph shows a gap rather than an old
 value repeated; `panda_pwr_up` says which. The energy counter is a counter: Prometheus' `rate()`
-and `increase()` already treat a drop as a reset.
+and `increase()` already treat a drop as a reset. It is published as kWh only when the firmware's
+unit is confirmed, and left out otherwise (a stock V1's is not; Daniel's check, 2026-11-27).
 """
 
 from __future__ import annotations
@@ -45,10 +46,6 @@ def reading_metrics(reading: PowerReading) -> str:
         metric(name, "gauge", help_text, [f"{name} {getattr(reading, field)}"])
         for name, help_text, field in GAUGES
     )
-    energy = metric(
-        "panda_pwr_energy_kwh_total", "counter", "The Panda PWR's energy counter, in kWh.",
-        [f"panda_pwr_energy_kwh_total {reading.energy_kwh}"],
-    )
     switches = metric(
         "panda_pwr_switch_on", "gauge", "1 when the output or USB port is switched on.",
         [f'panda_pwr_switch_on{{output="printer"}} {int(reading.main_output_on)}'] + [
@@ -56,4 +53,13 @@ def reading_metrics(reading: PowerReading) -> str:
             for port in reading.usb_ports
         ],
     )
-    return gauges + energy + switches
+    return gauges + energy_metric(reading) + switches
+
+
+def energy_metric(reading: PowerReading) -> str:
+    if not reading.energy_unit_confirmed:
+        return ""
+    return metric(
+        "panda_pwr_energy_kwh_total", "counter", "The Panda PWR's energy counter, in kWh.",
+        [f"panda_pwr_energy_kwh_total {reading.energy_kwh}"],
+    )

@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.0.13
+
+`/panda-pwr/metrics` no longer publishes the energy counter as kWh when the Panda PWR's energy unit
+is not confirmed. That is a V1 on BIQU's firmware for now, so on a V1 the counter is left out of
+the metrics until its unit is known; the voltage, current, power and switches are still there. On a
+V2 nothing changes.
+
+When the Panda PWR has been out of reach for a while, the plugin now tries it again every 15 seconds
+instead of every minute, so its readings come back sooner once it is on the network again. In a test
+on a V1 they took 55 seconds to return.
+
+Both found by the second check on a real Panda PWR V1, which otherwise passed: the USB port switched
+on and off as it should, and losing the V1 and getting it back was handled without a restart.
+
 ## 0.0.12
 
 The average current in the history now follows the energy counter too, as the average power did in

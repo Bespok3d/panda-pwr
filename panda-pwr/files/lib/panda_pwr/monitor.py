@@ -27,7 +27,8 @@ from panda_pwr.websocket_connection import WebSocketConnection
 _log = logging.getLogger("bespok3d.panda_pwr")
 
 FOLLOWERS = {FirmwareFamily.V2: follow_v2, FirmwareFamily.STOCK_V1: follow_stock_v1}
-LONGEST_RETRY_WAIT_SECONDS = 60.0
+# A minute's cap kept a Panda PWR back on the network unread for 55 s (Daniel's check, 2026-11-27).
+LONGEST_RETRY_WAIT_SECONDS = 15.0
 SETTING_RECHECK_SECONDS = 5.0
 
 
@@ -36,7 +37,7 @@ QUICK_RETRY_SECONDS = 0.5
 
 
 def wait_before_following_again(failures_in_a_row: int) -> float:
-    """0.5 s after a run with readings, then 2, 4, 8 and so on up to a minute."""
+    """0.5 s after a run with readings, then 2, 4 and 8 s, then every 15 s."""
     if failures_in_a_row == 0:
         return QUICK_RETRY_SECONDS
     return min(LONGEST_RETRY_WAIT_SECONDS, float(2 ** min(failures_in_a_row, 6)))

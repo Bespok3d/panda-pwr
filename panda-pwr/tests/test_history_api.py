@@ -82,11 +82,11 @@ def test_rows_are_grouped_by_step_and_energy_survives_a_counter_reset() -> None:
     assert document["energy_used_kwh"] == pytest.approx(0.05)
 
 
-def snapshot_with(received_at: float) -> MonitorSnapshot:
+def snapshot_with(received_at: float, energy_unit_confirmed: bool = True) -> MonitorSnapshot:
     sample = reading(115.0)
+    changes = {"received_at": received_at, "energy_unit_confirmed": energy_unit_confirmed}
     return MonitorSnapshot(
-        ConnectionState.READING,
-        reading=type(sample)(**{**sample.__dict__, "received_at": received_at}),
+        ConnectionState.READING, reading=type(sample)(**{**sample.__dict__, **changes})
     )
 
 
@@ -96,6 +96,15 @@ def test_metrics_carry_the_live_reading_in_prometheus_text() -> None:
     assert "panda_pwr_power_watts 115.0" in text
     assert "# TYPE panda_pwr_energy_kwh_total counter" in text
     assert 'panda_pwr_switch_on{output="USB-C"} 0' in text
+
+
+def test_metrics_leave_out_an_energy_counter_whose_unit_is_not_confirmed() -> None:
+    # Daniel's check of 0.0.10 on a stock V1 (2026-11-27): its counter was published as kWh,
+    # although nobody has confirmed that unit yet. The other readings still go out.
+    text = metrics_text(snapshot_with(received_at=100.0, energy_unit_confirmed=False), now=105.0)
+    assert "panda_pwr_energy_kwh_total" not in text
+    assert "panda_pwr_power_watts 115.0" in text
+    assert 'panda_pwr_switch_on{output="printer"} 1' in text
 
 
 def test_metrics_leave_out_a_stale_or_missing_reading() -> None:

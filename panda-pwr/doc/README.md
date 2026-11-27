@@ -66,7 +66,8 @@ every reading, to spare the printer's storage, so a power cut can lose the last 
   the power and current charts says the same.
 - `http://<printer>/panda-pwr/metrics` gives the live reading in Prometheus' format, for the many
   Grafana setups that scrape Prometheus. A reading that is not current is left out, so graphs show
-  a gap rather than an old value.
+  a gap rather than an old value. The energy counter is there only once its unit is confirmed as
+  kWh, which is not yet the case on a V1.
 
 On the plugin's page the history is drawn as charts for the last hour, 6 hours, 24 hours or 7
 days: power, voltage and current (the average, with a band from the lowest to the highest), and the
