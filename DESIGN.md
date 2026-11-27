@@ -114,6 +114,29 @@ Read (BIQU's `pwr_api.md` in `bigtreetech/PandaPWR`, written for V1):
   throughout, 128 reads and 128 stored samples, no made-up zeros. **After the outage the stock V1
   came back with mains ON and USB OFF** by itself (the plugin sent nothing). Not shown: the energy
   chart across a gap with the counter moving.
+- **The V1's countdown, measured by Daniel, 2026-11-27** (his campaign report "PPWR-V1-CD01 R1";
+  stock `V1.0.0.1 Mar  8 2025`, nothing on the output or USB, no printer bound; 12 `POST /set`
+  commands, all from the test plan, never `power`; evidence on his side). Field types as before:
+  `countdown_state` a number, `auto_poweroff` and `countdown` strings.
+  - Arm (`countdown_val`, `countdown_ctl=1`, `auto_poweroff=1`): `countdown_state` 1, `auto_poweroff`
+    1, the count falling at **about 1.0 counted second per second** (0.983 to 1.001; the V2 is about
+    0.8).
+  - Pause: `countdown_ctl` 2 and 3 both hold the count; resume (1) carries on from it.
+  - **Stop (`countdown_ctl=0`): state 0 and the count back to the preset, but `auto_poweroff` stays
+    1.** No cut in the 90 s watched. So a cancel is confirmed by `countdown_state` 0, never by
+    `auto_poweroff`, and a nonzero `countdown` alone never means a running countdown.
+  - At zero: reported OFF within about a second of the count's last value, state 0, `auto_poweroff`
+    0, the count back to the preset.
+  - **Unlike the V2, the count keeps running while the output is off**, and expires while off.
+  - **Mains lost mid-countdown: back ON and armed.** Last read 94 left; first read after the outage
+    (80 s without an answer) 114 left, state 1, `auto_poweroff` 1, output ON; with no command it cut
+    114 s later. 114 against a 120 s preset fits **the countdown restarting from its preset at
+    power-up** (his inference, not proven).
+  - **After a completed cut, a mains cycle brought the output back ON**, disarmed (state 0,
+    `auto_poweroff` 0). So a printer switched off by the plugin turns on again after any mains
+    outage, as after Part C.
+  - Not characterized: armed while off and switched on before it expired (his CD09). The plugin never
+    arms while the output is off (the U1 runs from it), so it is not needed.
 - `factory=1` and `reset_usage=1` are never sent by the plugin (destructive). `power=0` is never sent
   (section 2). `power=1` is not needed (if the printer is running, it is on).
 
@@ -190,7 +213,10 @@ for a plain client (measured: Python's standard library, from the Mac and from t
     output is switched on (the device's button).
   - **A V2 power cycle mid-countdown: the countdown survives and the output comes back ON.** About 30 s
     off mains; back with `sw_power` 1, `countdown_config` 1 and the count at 165, where it had been 128
-    when the pushes stopped (165 was the value about 47 s before), then it ran down and cut.
+    when the pushes stopped (165 was the value about 47 s before), then it ran down and cut. **Read
+    again after Daniel's V1 run (below):** 165 also fits the countdown **restarting from its full
+    length (180) at power-up** and running about 15 counted seconds before the first push. Which of
+    the two is not known; the next V2 check unplugs late in a countdown to tell them apart.
   - **With no client connected** (the watcher stopped 10 s after the start, the page closed), it cut
     at zero: found off, stopped, the count reset, 8 minutes later.
   - `sw_power_off_finished` and `sw_power_off_when_fire` stayed 0 throughout; `printer.state` reads 1
@@ -245,7 +271,9 @@ countdown is not measured yet.
    clock (measured), which only adds margin; the plugin never relies on the count's timing.
 5. **Verify** from the device's own readings, within 5 s: V2 `countdown_config` 1, `sw_auto_power_off`
    1 (it followed 2 s after the start, measured), `countdown_current_s` at most the delay and falling
-   on the next push (pushes come every 2 s while counting); V1 the same from `GET /update_ele_data`.
+   on the next push (pushes come every 2 s while counting); V1 from `GET /update_ele_data`,
+   `countdown_state` 1, `auto_poweroff` "1", `countdown` falling (measured by Daniel; polled, so
+   allow two polls).
    If not: cancel (step 8), record why, stay on.
 6. **Shut the printer's OS down. Not through Moonraker on the U1** (5.1): it needs a host shutdown
    offered by the Bespok3d daemon and the U1's jinni, a question for Lucio. If the request fails or is
@@ -255,9 +283,13 @@ countdown is not measured yet.
    (measured). Next boot, the page shows the last power-off with its time and the reason it happened
    (kept in a declared `data` directory).
 8. **Cancel**: V2 `{"pwr_info":{"countdown_config":0}}` (measured: stopped, `sw_auto_power_off` 0,
-   the count reset, no cut); V1 `countdown_ctl=0` (read). Confirmed by a reading, as step 5.
+   the count reset, no cut); V1 `countdown_ctl=0` (measured by Daniel: state 0, no cut, **but
+   `auto_poweroff` stays 1**). Confirmed by a reading of the countdown's state, never of the
+   auto-off flag or the count. Whether `countdown_ctl=0&auto_poweroff=0` also clears the V1's flag is
+   not measured; a leftover flag did nothing in the 90 s watched.
 9. **At service start, a running countdown is cancelled** (decided 2026-11-27, Mauricio), because
-   **the V2 keeps a countdown across a power cycle and restores its main output ON** (measured): after
+   **both the V2 and the V1 keep a countdown across a power cycle and restore their main output ON**
+   (measured on each): after
    a mains outage between steps 6 and 7, the U1 would boot on the restored power and be cut mid-boot
    when the resumed count ends. A cut a user armed on the V2's own page is cancelled too; the page and
    the log say so.
@@ -272,10 +304,16 @@ countdown is not measured yet.
     was switched on again on purpose: nothing is resumed. A record older than a limit (an hour, say)
     is not resumed either.
     **What this cannot fix:** when the restored count is shorter than the boot until the service
-    starts, the V2 cuts the U1 mid-boot before the service can cancel. The window is one mains outage
-    landing inside the delay of step 4, and the restored count is a little higher than when the power
-    went (3.2), which helps. Narrowing it further needs a cancel earlier in the boot (a question for
-    Lucio), or the V2 not resuming a countdown after a power loss (a question for BIQU).
+    starts, the PWR cuts the U1 mid-boot before the service can cancel. The window is one mains outage
+    landing inside the delay of step 4. **If both models restart the countdown from its full length at
+    power-up** (Daniel's inference for the V1, 3.1; one reading of the V2's numbers, 3.2), the count
+    after an outage is the whole delay again, and **a delay longer than the U1's boot until the
+    service starts closes the window** (inferred). That makes the U1's boot time (asked of Lucio, and
+    to be measured) set the delay's minimum. Otherwise, narrowing it needs a cancel earlier in the
+    boot, or the PWR not resuming a countdown after a power loss (a question for BIQU).
+11. **After a completed power-off, any mains outage turns the printer on again** (both models restore
+    the output ON, measured on the V1 by Daniel; the V2 is checked next). Not a hazard (the U1 then
+    boots normally), but a surprise: the plugin's README will say so with 0.2.0.
 
 Every abort and every success is recorded with a reason, as Print Scheduler records refusals.
 
@@ -517,8 +555,9 @@ armed and cancelled with nothing plugged into the main output.
 - ~~`CLAUDE.md` V1-only~~: updated on 2026-11-26 at Mauricio's word ("It was never supposed to be
   V1 only"): both models, the V2's forbidden requests, the first message's secrets. The forbidden
   list test (`test_manifest.py`) now holds the V2's forms too, with tests of the patterns themselves.
-- Exact countdown semantics: does `auto_poweroff=1` cut at zero, does a running countdown survive a
-  PWR reboot, does `countdown_ctl=0` always cancel it.
+- ~~Exact countdown semantics on the V1~~: measured by Daniel, 2026-11-27 (3.1). Still open: whether
+  `auto_poweroff=0` with the stop clears the flag, and whether the countdown restarts from its preset
+  at power-up (inferred).
 - ~~Does the V2's own Bambu-linked "power off after printing" stay inert with no Bambu printer
   bound?~~ Stayed off (0) with none bound, through every countdown (2026-11-27).
 - ~~Does Moonraker on the U1 allow `machine/shutdown`?~~ It cannot (5.1). **For Lucio: a host
