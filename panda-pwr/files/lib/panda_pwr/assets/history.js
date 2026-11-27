@@ -100,8 +100,9 @@
     }
     say("");
     document.getElementById("energy-unit-note").hidden = historyDocument.energy_unit_confirmed !== false;
-    document.getElementById("average-power-note").hidden =
-      historyDocument.average_power_from !== "energy counter";
+    section.querySelectorAll(".average-hint").forEach((hint) => {
+      hint.hidden = historyDocument.averages_from !== "energy counter";
+    });
     drawTiles(historyDocument);
     drawCharts(historyDocument);
     drawTable(historyDocument);

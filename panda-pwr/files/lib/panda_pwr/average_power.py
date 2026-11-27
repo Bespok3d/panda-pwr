@@ -11,6 +11,12 @@ The counter moves in steps (0.000215 kWh on the V2, 12.9 W over one minute), so 
 15 minutes takes its average over the 15 minutes around it (Mauricio's choice, 2026-11-27). A minute
 that follows a gap is left out: its increase covers the gap, not the minute. A V1 keeps the
 readings' average while its energy unit is not confirmed.
+
+Average current has the same bias (it is read at the same moments as the power) but no counter of
+its own. It is the counter's average power times the readings' amps per watt over the same window:
+I = P / (V x power factor), with V x power factor taken from the readings. That assumes whatever
+skews the readings skews current and power alike, as both are read at the same moments; not measured
+(Mauricio asked for current fixed too, 2026-11-27).
 """
 
 from __future__ import annotations
@@ -68,3 +74,31 @@ def window_around(step_start: int, step: int) -> tuple[int, int]:
     centre = step_start + step // 2
     half = SHORTEST_WINDOW_SECONDS // 2
     return centre - half, centre + half
+
+
+@dataclass(frozen=True)
+class CountedAverages:
+    """A step's average power and current from the counter, or None where it counted nothing."""
+
+    watts: float | None
+    amps: float | None
+
+
+def readings_amps_per_watt(rows: list[MinuteRow], first: int, before: int) -> float | None:
+    """Each minute weighs the same, so a busy minute's many readings do not outvote a quiet one."""
+    inside = [row for row in rows if first <= row.minute_start < before]
+    watts = sum(row.power.average for row in inside)
+    if watts <= 0:
+        return None
+    return sum(row.current.average for row in inside) / watts
+
+
+def counted_averages(
+    intervals: list[CountedInterval], rows: list[MinuteRow], step_start: int, step: int
+) -> CountedAverages:
+    first, before = window_around(step_start, step)
+    watts = counted_watts(intervals, first, before)
+    amps_per_watt = readings_amps_per_watt(rows, first, before)
+    if watts is None or amps_per_watt is None:
+        return CountedAverages(watts, None)
+    return CountedAverages(watts, watts * amps_per_watt)

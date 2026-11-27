@@ -34,6 +34,17 @@ Mainsail; nothing in this plugin can switch your printer's power.</p>
 </html>
 """
 
+# A hint, not a paragraph (Mauricio, 2026-11-27: the explanation above the charts distracted).
+# Shown only while the averages come from the energy counter; history.js decides.
+AVERAGE_HINT = (
+    '<span class="hint average-hint" hidden role="note" title="{text}" aria-label="{text}">'
+    "&#9432;</span>"
+).format(
+    text="The average comes from the Panda PWR's own energy count, which stays right when the load"
+    " pulses, as a heated bed does. On the shorter periods each point averages the 15 minutes"
+    " around it. The band is the lowest and highest readings."
+)
+
 HISTORY_TEMPLATE = """<section id="history" aria-labelledby="history-title">
 <h2 id="history-title">History</h2>
 <div class="periods" role="group" aria-label="Period">
@@ -45,16 +56,13 @@ HISTORY_TEMPLATE = """<section id="history" aria-labelledby="history-title">
 <p class="note" id="history-message" hidden></p>
 <div class="tiles" id="history-tiles"></div>
 <figure class="chart" data-quantity="power_watts" data-unit="W" data-decimals="1"
- data-from-zero="true"><figcaption>Power, watts: average, with the lowest and highest
+ data-from-zero="true">{average_hint}<figcaption>Power, watts: average, with the lowest and highest
  in each step</figcaption><div class="plot"></div></figure>
-<p class="note" id="average-power-note" hidden>The average power comes from the Panda PWR's
-own energy count, which stays right when the load pulses, as a heated bed does. On the shorter
-periods each point averages the 15 minutes around it; the band shows the lowest and highest
-readings.</p>
 <figure class="chart" data-quantity="voltage_volts" data-unit="V" data-decimals="1"
  data-from-zero="false"><figcaption>Voltage, volts</figcaption><div class="plot"></div></figure>
 <figure class="chart" data-quantity="current_amps" data-unit="A" data-decimals="3"
- data-from-zero="true"><figcaption>Current, amps</figcaption><div class="plot"></div></figure>
+ data-from-zero="true">{average_hint}<figcaption>Current, amps</figcaption>
+<div class="plot"></div></figure>
 <figure class="chart" data-quantity="energy_used_kwh" data-unit="kWh" data-decimals="3"
  data-kind="bars"><figcaption>Energy used in each step, kWh</figcaption>
 <div class="plot"></div></figure>
@@ -66,4 +74,4 @@ kWh is assumed.</p>
 <p class="note">Readings are kept for {days} days, one row a minute:
 <a href="history">as JSON</a> &middot; <a href="metrics">for Prometheus</a>.</p>
 </section>
-"""
+""".replace("{average_hint}", AVERAGE_HINT)

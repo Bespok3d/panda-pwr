@@ -34,12 +34,20 @@ def pulsing_print(minutes: int) -> list[MinuteRow]:
 
 def test_a_pulsing_load_averages_what_the_counter_counted() -> None:
     document = history_document(pulsing_print(30), HistoryQuery(EVENING, EVENING + 1800, 60), True)
-    assert document["average_power_from"] == "energy counter"
+    assert document["averages_from"] == "energy counter"
     assert document["average_power_watts"] == pytest.approx(100.0)
     averages = [row["power_watts"]["avg"] for row in document["rows"][1:]]
     assert averages == pytest.approx([100.0] * 29)
     # The band still comes from the readings.
     assert document["rows"][5]["power_watts"]["max"] == 73.0
+
+
+def test_average_current_follows_the_counter_through_the_readings_amps_per_watt() -> None:
+    # The readings say 0.2 A at 72 W; the counter says 100 W, so the current is 0.2 x 100 / 72.
+    document = history_document(pulsing_print(30), HistoryQuery(EVENING, EVENING + 1800, 60), True)
+    current = document["rows"][10]["current_amps"]
+    assert current["avg"] == pytest.approx(0.2 * 100.0 / 72.0, abs=1e-4)
+    assert (current["min"], current["max"]) == (0.1, 0.3)
 
 
 def test_a_long_step_averages_the_step_itself() -> None:
@@ -82,14 +90,15 @@ def test_a_minute_after_a_gap_is_left_out_of_the_average() -> None:
 
 def test_a_v1_keeps_the_readings_average_while_its_unit_is_not_confirmed() -> None:
     document = history_document(pulsing_print(30), HistoryQuery(EVENING, EVENING + 1800, 60), False)
-    assert document["average_power_from"] == "readings"
+    assert document["averages_from"] == "readings"
     assert document["average_power_watts"] == pytest.approx(72.0)
     assert document["rows"][10]["power_watts"]["avg"] == pytest.approx(72.0)
+    assert document["rows"][10]["current_amps"]["avg"] == pytest.approx(0.2)
 
 
 def test_a_lone_minute_falls_back_to_the_readings() -> None:
     document = history_document(pulsing_print(1), HistoryQuery(EVENING, EVENING + 60, 60), True)
-    assert document["average_power_from"] == "readings"
+    assert document["averages_from"] == "readings"
     assert document["rows"][0]["power_watts"]["avg"] == pytest.approx(72.0)
 
 
@@ -97,4 +106,7 @@ def test_the_page_shows_the_service_s_average_and_says_where_it_comes_from() -> 
     script = (ASSET_DIRECTORY / "history.js").read_text()
     assert "average_power_watts" in script
     assert "row.power_watts.avg * row.samples" not in script
-    assert 'id="average-power-note"' in HISTORY_TEMPLATE
+    # A hint on the power and current charts, not a paragraph above them (Mauricio, 2026-11-27).
+    assert HISTORY_TEMPLATE.count('class="hint average-hint" hidden') == 2
+    assert 'class="note" id="average-power-note"' not in HISTORY_TEMPLATE
+    assert "averages_from" in script

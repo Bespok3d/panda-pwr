@@ -61,3 +61,13 @@ def test_a_script_is_served_as_javascript_and_nothing_else_is() -> None:
     finally:
         server.shutdown()
         server.server_close()
+
+
+def test_the_band_is_strong_enough_to_show_a_short_surge() -> None:
+    # 0.0.12: the average is smoothed over 15 minutes, so a one-minute surge lives in the band; at
+    # the old 10% fill with no edge it was hard to see (Mauricio, 2026-11-27).
+    kinds = script("chart_kinds.js")
+    fill = re.search(r"BAND_FILL_OPACITY = ([0-9.]+)", kinds)
+    assert fill is not None and float(fill.group(1)) >= 0.2
+    assert '"stroke-opacity": BAND_EDGE_OPACITY' in kinds
+

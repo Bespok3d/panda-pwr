@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.0.12
+
+The average current in the history now follows the energy counter too, as the average power did in
+0.0.11: averaging the readings read it low in the same way while the load pulsed. The Panda PWR
+counts no current, so the average current is the counted average power times the amps per watt the
+readings show over the same 15 minutes.
+
+The explanation under the power chart is gone: it sat between the charts and drew the eye. It is now
+a small hint on the power and current charts, shown when you point at it.
+
+The band from the lowest to the highest reading is easier to see, with a stronger fill and a thin
+edge, so a short surge such as a bed heating up stands out now that the average line is smoothed.
+
+`/panda-pwr/history` names where the averages come from `averages_from` (it was
+`average_power_from` in 0.0.11), since it now covers current as well.
+
 ## 0.0.11
 
 The average power in the history is now worked out from the Panda PWR's own energy counter, the

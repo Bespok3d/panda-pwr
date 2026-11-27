@@ -37,6 +37,7 @@ a { color: var(--series-1); }
 .chart { background: var(--surface); border: 1px solid var(--ring); border-radius: 0.5rem;
   margin: 0 0 0.75rem; padding: 0.75rem 0.75rem 0.25rem; }
 .chart figcaption { color: var(--ink-2); font-size: 0.875rem; margin-bottom: 0.25rem; }
+.chart .hint { float: right; color: var(--ink-2); font-size: 0.875rem; cursor: help; }
 .plot { position: relative; }
 .plot svg { display: block; overflow: visible; }
 .plot svg:focus { outline: 2px solid var(--series-1); outline-offset: 2px; }

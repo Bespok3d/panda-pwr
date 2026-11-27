@@ -1,12 +1,17 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 Mauker and the Bespok3d contributors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The two kinds of history chart, on the frame and tooltip of charts.js: a line of the average
-// with a band from the lowest to the highest (the band is the series colour at 10%), and columns
+// with a band from the lowest to the highest (series colour at 22%, edges at 45%), and columns
 // for the energy used in each step. A gap in the rows (the Panda PWR was off or unreachable) is a
 // gap in the line, never a straight line drawn across it.
 "use strict";
 
 (function addingTheChartKinds(charts) {
+  // Stronger than the 10% of 0.0.9: with the average taken over 15 minutes, a one-minute surge
+  // (a bed heating up) shows only in the band, and at 10% it was hard to see
+  // (Mauricio, 2026-11-27).
+  const BAND_FILL_OPACITY = 0.22;
+  const BAND_EDGE_OPACITY = 0.45;
   function stepRows(historyDocument) {
     return historyDocument.rows.map((row) => ({ row, at: Date.parse(row.time) / 1000 }));
   }
@@ -80,7 +85,9 @@
     const area = charts.frame(plot, historyDocument, lowest, highest, options.label);
     runsWithoutGaps(points, historyDocument.step_seconds).forEach((run) => {
       charts.svgElement("path", { d: bandPath(run, area, spreadOf), fill: "var(--series-1)",
-        "fill-opacity": 0.1 }, area.svg);
+        "fill-opacity": BAND_FILL_OPACITY, stroke: "var(--series-1)",
+        "stroke-opacity": BAND_EDGE_OPACITY, "stroke-width": 1, "stroke-linejoin": "round" },
+      area.svg);
       charts.svgElement("path", {
         d: pathThrough(run, (point) => area.x(point.at), (point) => area.y(spreadOf(point).avg)),
         fill: "none", stroke: "var(--series-1)", "stroke-width": 2,
