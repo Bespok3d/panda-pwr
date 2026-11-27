@@ -5,7 +5,8 @@
 The firmware families write the same quantities in different shapes: the V2 as numbers, a stock
 V1 as numbers for some keys and strings for others (measured 2026-11-26). Everything is turned
 into one shape here, and a value that is missing or not a number means no reading at all, rather
-than a zero that looks measured.
+than a zero that looks measured. DragonPWR's native readings (dragonpwr.py) may leave single
+quantities out; those stay None, with the reason kept in `missing`.
 """
 
 from __future__ import annotations
@@ -26,16 +27,19 @@ class UsbPort:
 
 @dataclass(frozen=True)
 class PowerReading:
-    voltage_volts: float
-    current_amps: float
-    power_watts: float
-    energy_kwh: float
+    # None where the firmware did not measure it (DragonPWR can leave any of them out); never 0.
+    voltage_volts: float | None
+    current_amps: float | None
+    power_watts: float | None
+    energy_kwh: float | None
     # The V1's energy key is `ele`, and its unit was not established when this was written.
     energy_unit_confirmed: bool
     main_output_on: bool
     usb_ports: tuple[UsbPort, ...]
     # time.monotonic() when the reading arrived, for its age; never shown as a time of day.
     received_at: float
+    # (quantity, why it is missing), in this plugin's own words; empty when nothing is missing.
+    missing: tuple[tuple[str, str], ...] = ()
 
 
 def number_in(source: Mapping[str, Any], key: str) -> float | None:

@@ -11,6 +11,7 @@ from panda_pwr.firmware import FirmwareFamily
 from panda_pwr.usb_ports import (
     STOCK_V1_SWITCH_FIELDS,
     UsbPortName,
+    can_switch,
     reading_label,
     stock_v1_usb_form,
     v2_usb_command,
@@ -44,6 +45,8 @@ def test_a_stock_v1_form_switches_its_usb_port_only() -> None:
 
 
 def test_the_v1_has_no_usb_c_and_the_community_firmware_no_ports_yet() -> None:
+    assert not can_switch(FirmwareFamily.COMMUNITY_V1)
+    assert can_switch(FirmwareFamily.STOCK_V1) and can_switch(FirmwareFamily.V2)
     assert reading_label(FirmwareFamily.STOCK_V1, UsbPortName.USB_A) == "USB"
     assert reading_label(FirmwareFamily.STOCK_V1, UsbPortName.USB_C) is None
     assert reading_label(FirmwareFamily.COMMUNITY_V1, UsbPortName.USB_A) is None

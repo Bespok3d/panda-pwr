@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.0.14
+
+A Panda PWR V1 on the DragonPWR community firmware is now read, through that firmware's own API.
+Until now it was recognized and named, and nothing more. Its USB port is not switched yet: that
+needs the firmware's control token as a setting, which comes in the next version.
+
+DragonPWR can leave out a value it did not measure: it counts no energy yet, and its power metering
+can be switched off. Such a value is now shown as "not measured", with the reason in a sentence
+under the readings; the history keeps it missing and the charts leave a gap for it; the energy
+chart says it is not counted; and `/panda-pwr/metrics` leaves it out. A missing value is never
+shown as 0, and a real 0 is still shown as 0.
+
+Because of that, the history file gains a new layout. On the first start of 0.0.14 the file is
+brought to it once, every row kept, and a copy of the old file is kept beside it, ending in
+`.before-0.0.14`, which you can delete once the history looks right.
+
+Tested against a pretend DragonPWR in the plugin's tests and against Daniel's DragonPWR simulator,
+not yet against a real DragonPWR.
+
 ## 0.0.13
 
 `/panda-pwr/metrics` no longer publishes the energy counter as kWh when the Panda PWR's energy unit

@@ -33,12 +33,22 @@
     return historyDocument.energy_unit_confirmed === false ? "kWh (unit not yet confirmed)" : "kWh";
   }
 
+  function fixed(number, decimals, missing) {
+    // A quantity the firmware did not measure is null in the history, never 0.
+    return number === null || number === undefined ? missing : number.toFixed(decimals);
+  }
+
+  function highestPower(rows) {
+    const highs = rows.filter((row) => row.power_watts !== null).map((row) => row.power_watts.max);
+    return highs.length ? `${Math.max(...highs).toFixed(1)} W` : "not measured";
+  }
+
   function drawTiles(historyDocument) {
-    const rows = historyDocument.rows;
+    const used = historyDocument.energy_used_kwh;
     const tiles = [
-      ["Energy used", `${historyDocument.energy_used_kwh.toFixed(3)} ${energyUnit(historyDocument)}`],
+      ["Energy used", used === null ? "not counted" : `${used.toFixed(3)} ${energyUnit(historyDocument)}`],
       ["Average power", averagePower(historyDocument)],
-      ["Highest power", `${Math.max(...rows.map((row) => row.power_watts.max)).toFixed(1)} W`],
+      ["Highest power", highestPower(historyDocument.rows)],
     ];
     const holder = document.getElementById("history-tiles");
     holder.textContent = "";
@@ -75,10 +85,14 @@
     table.textContent = "";
     const headings = ["Time", "Power, average (W)", "Power, highest (W)", "Voltage (V)",
       "Current (A)", `Energy used (${energyUnit(historyDocument)})`];
+    const spread = (quantity, part) => (quantity === null ? null : quantity[part]);
     const rows = [headings, ...historyDocument.rows.map((row) => [
-      charts.momentLabel(Date.parse(row.time) / 1000), row.power_watts.avg.toFixed(1),
-      row.power_watts.max.toFixed(1), row.voltage_volts.avg.toFixed(1),
-      row.current_amps.avg.toFixed(3), row.energy_used_kwh.toFixed(4),
+      charts.momentLabel(Date.parse(row.time) / 1000),
+      fixed(spread(row.power_watts, "avg"), 1, "not measured"),
+      fixed(spread(row.power_watts, "max"), 1, "not measured"),
+      fixed(spread(row.voltage_volts, "avg"), 1, "not measured"),
+      fixed(spread(row.current_amps, "avg"), 3, "not measured"),
+      fixed(row.energy_used_kwh, 4, "not counted"),
     ])];
     rows.forEach((cells, index) => {
       const line = table.insertRow();
@@ -99,7 +113,8 @@
       return;
     }
     say("");
-    document.getElementById("energy-unit-note").hidden = historyDocument.energy_unit_confirmed !== false;
+    document.getElementById("energy-unit-note").hidden =
+      historyDocument.energy_unit_confirmed !== false || historyDocument.energy_used_kwh === null;
     section.querySelectorAll(".average-hint").forEach((hint) => {
       hint.hidden = historyDocument.averages_from !== "energy counter";
     });

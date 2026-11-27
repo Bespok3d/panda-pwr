@@ -5,9 +5,10 @@
 Asked in this order, each a read-only GET:
 
 1. `/device-info` answers a JSON object whose `model` is `PandaPWRV2`: the V2.
-2. `/api/v2/info` answers a JSON object: a V1 on the community firmware (`dragonpwr`). Asked before
-   the stock V1, because that firmware also answers `/update_ele_data`, with placeholders that must
-   never be shown as readings.
+2. `/api/v2/info` answers a JSON object whose `product` is `dragonpwr`: the community firmware
+   (dragonpwr.py). Asked before the stock V1, because that firmware also answers
+   `/update_ele_data`, with placeholders that must never be shown as readings. It is read only when
+   its capabilities say it can be (its V1 build); otherwise it is named and not read.
 3. `/get_state` answers a JSON object with `fw_version`: a V1 on BIQU's firmware. That answer also
    carries the setup hotspot's password; only `fw_version` is kept.
 
@@ -21,6 +22,7 @@ from dataclasses import dataclass
 from enum import Enum
 
 from panda_pwr.device_http import get_json_object
+from panda_pwr.dragonpwr import DRAGONPWR_INFO_PATH, dragonpwr_identity_in
 from panda_pwr.protocols import printable_version
 from panda_pwr.settings import PwrAddress
 
@@ -36,11 +38,12 @@ class FirmwareFamily(Enum):
 FAMILY_NAMES = {
     FirmwareFamily.V2: "Panda PWR V2, BIQU firmware",
     FirmwareFamily.STOCK_V1: "Panda PWR V1, BIQU firmware",
-    FirmwareFamily.COMMUNITY_V1: "Panda PWR V1, community firmware",
+    FirmwareFamily.COMMUNITY_V1: "DragonPWR community firmware",
 }
 
-# The community firmware's own API has not been seen yet (DESIGN.md 3.1), so it is named, not read.
-FAMILIES_WITH_READINGS = frozenset({FirmwareFamily.V2, FirmwareFamily.STOCK_V1})
+FAMILIES_WITH_READINGS = frozenset(
+    {FirmwareFamily.V2, FirmwareFamily.STOCK_V1, FirmwareFamily.COMMUNITY_V1}
+)
 
 
 @dataclass(frozen=True)
@@ -48,12 +51,14 @@ class DetectedFirmware:
     family: FirmwareFamily
     # As the device reported it; empty when it did not say.
     version: str = ""
+    # False for a build of a family this plugin cannot read (DragonPWR on the V2's hardware).
+    readable: bool = True
 
     def name(self) -> str:
         return FAMILY_NAMES[self.family]
 
     def has_readings(self) -> bool:
-        return self.family in FAMILIES_WITH_READINGS
+        return self.family in FAMILIES_WITH_READINGS and self.readable
 
 
 def v2_at(address: PwrAddress) -> DetectedFirmware | None:
@@ -64,9 +69,11 @@ def v2_at(address: PwrAddress) -> DetectedFirmware | None:
 
 
 def community_v1_at(address: PwrAddress) -> DetectedFirmware | None:
-    if get_json_object(address, "/api/v2/info") is None:
+    info = get_json_object(address, DRAGONPWR_INFO_PATH)
+    identity = None if info is None else dragonpwr_identity_in(info)
+    if identity is None:
         return None
-    return DetectedFirmware(FirmwareFamily.COMMUNITY_V1)
+    return DetectedFirmware(FirmwareFamily.COMMUNITY_V1, identity.version, identity.readable)
 
 
 def stock_v1_at(address: PwrAddress) -> DetectedFirmware | None:

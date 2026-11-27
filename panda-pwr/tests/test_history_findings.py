@@ -36,6 +36,7 @@ def test_f02_a_minute_written_twice_keeps_both_parts(tmp_path: Path) -> None:
     write_rows(database, [minute_row(EVENING, 200.0, 0.51, samples=2)])
     [row] = read_rows(database, EVENING, EVENING + 60)
     assert row.samples == 10
+    assert row.power is not None and row.power.samples == 10
     assert row.power.average == pytest.approx(120.0)
     assert (row.power.lowest, row.power.highest) == (99.0, 201.0)
     assert row.energy_kwh == 0.51

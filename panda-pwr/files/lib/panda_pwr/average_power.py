@@ -47,15 +47,17 @@ def energy_increase(previous: float | None, current: float) -> float:
 
 
 def counted_intervals(rows: list[MinuteRow]) -> list[CountedInterval]:
-    pairs = zip(rows, rows[1:], strict=False)
+    """Pairs of minutes both with a counter value (DragonPWR has none yet) and close together."""
+    counted = [row for row in rows if row.energy_kwh is not None]
     return [
         CountedInterval(
             later.minute_start,
             later.minute_start - earlier.minute_start,
             energy_increase(earlier.energy_kwh, later.energy_kwh),
         )
-        for earlier, later in pairs
-        if later.minute_start - earlier.minute_start <= LONGEST_COUNTED_INTERVAL_SECONDS
+        for earlier, later in zip(counted, counted[1:], strict=False)
+        if later.energy_kwh is not None
+        and later.minute_start - earlier.minute_start <= LONGEST_COUNTED_INTERVAL_SECONDS
     ]
 
 
@@ -86,11 +88,15 @@ class CountedAverages:
 
 def readings_amps_per_watt(rows: list[MinuteRow], first: int, before: int) -> float | None:
     """Each minute weighs the same, so a busy minute's many readings do not outvote a quiet one."""
-    inside = [row for row in rows if first <= row.minute_start < before]
-    watts = sum(row.power.average for row in inside)
+    inside = [
+        (row.power.average, row.current.average)
+        for row in rows
+        if first <= row.minute_start < before and row.power is not None and row.current is not None
+    ]
+    watts = sum(power for power, _ in inside)
     if watts <= 0:
         return None
-    return sum(row.current.average for row in inside) / watts
+    return sum(current for _, current in inside) / watts
 
 
 def counted_averages(

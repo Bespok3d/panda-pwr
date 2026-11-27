@@ -24,6 +24,8 @@ if TYPE_CHECKING:
 ENERGY_UNIT_CONFIRMED = {
     FirmwareFamily.V2: V2_READING_KEYS.energy_unit_confirmed,
     FirmwareFamily.STOCK_V1: STOCK_V1_READING_KEYS.energy_unit_confirmed,
+    # DragonPWR counts no energy yet; when it does, its unit is to be confirmed like the V1's.
+    FirmwareFamily.COMMUNITY_V1: False,
 }
 
 

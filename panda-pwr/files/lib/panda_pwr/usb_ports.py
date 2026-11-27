@@ -42,6 +42,11 @@ def stock_v1_usb_form(port: UsbPortName, switched_on: bool) -> str:
     return f"{STOCK_V1_SWITCH_FIELDS[port]}={int(switched_on)}"
 
 
+def can_switch(family: FirmwareFamily) -> bool:
+    """DragonPWR's USB switch needs its control token, a later version (DESIGN.md 10)."""
+    return family in READING_LABELS
+
+
 def reading_label(family: FirmwareFamily, port: UsbPortName) -> str | None:
     """The port's label in this family's readings, or None when this model has no such port."""
     return READING_LABELS.get(family, {}).get(port)

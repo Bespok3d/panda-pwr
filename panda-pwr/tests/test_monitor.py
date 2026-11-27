@@ -58,15 +58,29 @@ def test_a_stock_v1_is_polled_for_readings(tmp_path: Path) -> None:
     assert all(line.startswith("GET ") for line in device.request_lines)
 
 
-def test_the_community_firmware_is_named_and_its_placeholders_never_read(tmp_path: Path) -> None:
+def test_dragonpwr_is_read_from_its_own_api_and_its_placeholders_never(tmp_path: Path) -> None:
+    # What 0.0.13 could not do: it named DragonPWR and read nothing.
     with running(pretend_community_v1()) as device, monitoring(
+        settings_for(tmp_path, f"127.0.0.1:{device.port}")
+    ) as monitor:
+        snapshot = snapshot_when(monitor, lambda seen: seen.state == ConnectionState.READING)
+    reading = snapshot.reading
+    assert reading is not None
+    assert (reading.voltage_volts, reading.current_amps) == (118.0, 0.15)
+    assert reading.power_watts is None and reading.energy_kwh is None
+    assert not any("/update_ele_data" in line for line in device.request_lines)
+    assert all(line.startswith("GET ") for line in device.request_lines)
+
+
+def test_dragonpwr_on_other_hardware_is_named_and_not_read(tmp_path: Path) -> None:
+    with running(pretend_community_v1(capabilities=["polling"])) as device, monitoring(
         settings_for(tmp_path, f"127.0.0.1:{device.port}")
     ) as monitor:
         snapshot = snapshot_when(
             monitor, lambda seen: seen.state == ConnectionState.NO_READINGS_FOR_THIS_FIRMWARE
         )
     assert snapshot.reading is None
-    assert not any("/update_ele_data" in line for line in device.request_lines)
+    assert not any("/api/v2/state" in line for line in device.request_lines)
 
 
 def test_no_address_and_an_unusable_address_each_say_so(tmp_path: Path) -> None:

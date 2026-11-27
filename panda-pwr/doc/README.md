@@ -7,7 +7,7 @@ power, measures what the printer draws, and has a USB port it can switch on and 
 
 ## What this version does
 
-**Version 0.0.9 shows your Panda PWR's live readings, keeps their history and charts it, and makes
+**Version 0.0.14 shows your Panda PWR's live readings, keeps their history and charts it, and makes
 its USB ports switches in Fluidd and Mainsail.** Its page, reachable from the Bespok3d app
 and at `/panda-pwr/` on your printer, shows the voltage, current, power and energy used, and whether
 the printer's power and the USB ports are on. It refreshes every few seconds. A reading that has
@@ -18,10 +18,13 @@ unreachable, with the reason.
 | --- | --- |
 | V2 | Live readings; USB-A and USB-C as switches |
 | V1 on BIQU's own firmware | Live readings; its USB port as a switch (tested against a pretend device so far) |
-| V1 on the community firmware | Recognized and named, not read or switched yet |
+| V1 on the community firmware (DragonPWR) | Live readings, read through its own API; its USB port not switched yet (tested against Daniel's simulator so far) |
 
 The plugin finds out which one you have by itself. The energy figure of a V1 is shown in kWh, which
-is still to be confirmed on a real V1.
+is still to be confirmed on a real V1. DragonPWR can leave out a value it did not measure (it counts
+no energy yet, and its power metering can be switched off): the page then says "not measured" and
+why, the history and its charts leave a gap, and `/panda-pwr/metrics` leaves the value out. None of
+them ever shows a missing value as 0.
 
 `/panda-pwr/status` gives the same as JSON, and `/panda-pwr/health` says whether the service runs.
 

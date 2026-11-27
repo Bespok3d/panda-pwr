@@ -75,10 +75,13 @@ def test_nothing_is_switched_without_a_firmware_that_can_be(tmp_path: Path) -> N
     with running(pretend_community_v1()) as device, monitoring(
         settings_for(tmp_path, f"127.0.0.1:{device.port}"), SWITCHING_TIMING
     ) as monitor:
-        snapshot_when(monitor, lambda seen: seen.firmware is not None)
-        with pytest.raises(UsbSwitchRefusedError):
+        snapshot_when(monitor, lambda seen: seen.reading is not None)
+        with pytest.raises(UsbSwitchRefusedError) as not_yet:
             switch_usb_port(monitor, UsbPortName.USB_A, True)
+    # DragonPWR is read since 0.0.14, but its USB switch needs its control token (0.0.15).
+    assert not_yet.value.http_status == HTTPStatus.SERVICE_UNAVAILABLE
     assert device.posted == []
+    assert all(line.startswith("GET ") for line in device.request_lines)
 
 
 def test_moonraker_s_calls_reach_the_routes(tmp_path: Path) -> None:

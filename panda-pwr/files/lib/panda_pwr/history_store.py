@@ -1,7 +1,8 @@
 # SPDX-FileCopyrightText: Copyright (C) 2026 Mauker and the Bespok3d contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The minute rows on disk: SQLite from the standard library (3.44.2 on the U1, measured
-2026-11-26), one file in the plugin's declared data directory, which outlives an uninstall.
+2026-11-26), one file in the plugin's declared data directory, which outlives an uninstall. Its
+layout, and the upgrade of an older file, are in history_schema.py.
 
 Every function opens its own connection, so the monitor's thread writes and the web server's
 threads read without sharing one. Readers open the file read-only.
@@ -14,26 +15,15 @@ import sqlite3
 from collections.abc import Iterable
 from pathlib import Path
 
+from panda_pwr.history_schema import COLUMNS, LOCK_WAIT_SECONDS, prepare_database
 from panda_pwr.minute_rollup import MinuteRow, Spread, combined_minute
 
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS minutes (
-    minute_start INTEGER PRIMARY KEY,
-    samples INTEGER NOT NULL,
-    voltage_min REAL, voltage_avg REAL, voltage_max REAL,
-    current_min REAL, current_avg REAL, current_max REAL,
-    power_min REAL, power_avg REAL, power_max REAL,
-    energy_kwh REAL NOT NULL,
-    main_output_on INTEGER NOT NULL,
-    usb_ports TEXT NOT NULL
-)
-"""
-INSERT_ROW = "INSERT OR REPLACE INTO minutes VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+INSERT_ROW = f"INSERT OR REPLACE INTO minutes ({COLUMNS}) VALUES ({', '.join('?' * 17)})"
 SELECT_RANGE = (
-    "SELECT * FROM minutes WHERE minute_start >= ? AND minute_start < ? ORDER BY minute_start"
+    f"SELECT {COLUMNS} FROM minutes WHERE minute_start >= ? AND minute_start < ? "
+    "ORDER BY minute_start"
 )
-SELECT_MINUTE = "SELECT * FROM minutes WHERE minute_start = ?"
-LOCK_WAIT_SECONDS = 5.0
+SELECT_MINUTE = f"SELECT {COLUMNS} FROM minutes WHERE minute_start = ?"
 
 
 def write_rows(database: Path, rows: Iterable[MinuteRow]) -> None:
@@ -43,11 +33,10 @@ def write_rows(database: Path, rows: Iterable[MinuteRow]) -> None:
     stores the minute in progress when it stops, and a restart within that minute writes the rest
     of it (found by Daniel's V1 check on 2026-11-27: 8 stored readings became 1).
     """
-    database.parent.mkdir(parents=True, exist_ok=True)
+    prepare_database(database)
     connection = sqlite3.connect(database, timeout=LOCK_WAIT_SECONDS)
     try:
         with connection:
-            connection.execute(SCHEMA)
             combined = [with_stored_part(connection, row) for row in rows]
             connection.executemany(INSERT_ROW, [row_values(row) for row in combined])
     finally:
@@ -62,10 +51,10 @@ def with_stored_part(connection: sqlite3.Connection, row: MinuteRow) -> MinuteRo
 def forget_before(database: Path, oldest_kept: int) -> None:
     if not database.exists():
         return
+    prepare_database(database)
     connection = sqlite3.connect(database, timeout=LOCK_WAIT_SECONDS)
     try:
         with connection:
-            connection.execute(SCHEMA)
             connection.execute("DELETE FROM minutes WHERE minute_start < ?", (oldest_kept,))
     finally:
         connection.close()
@@ -81,7 +70,7 @@ def read_rows(database: Path, first: int, before: int) -> list[MinuteRow]:
     try:
         return [row_from(values) for values in connection.execute(SELECT_RANGE, (first, before))]
     except sqlite3.OperationalError:
-        # A database with no table yet: nothing has been written.
+        # No table yet (nothing written), or a file the service has not upgraded yet.
         return []
     finally:
         connection.close()
@@ -95,19 +84,28 @@ def row_values(row: MinuteRow) -> tuple[object, ...]:
     )
 
 
-def spread_values(spread: Spread) -> tuple[float, float, float]:
-    return spread.lowest, spread.average, spread.highest
+def spread_values(spread: Spread | None) -> tuple[object, ...]:
+    if spread is None:
+        return 0, None, None, None
+    return spread.samples, spread.lowest, spread.average, spread.highest
+
+
+def spread_from(values: tuple[object, ...]) -> Spread | None:
+    samples, lowest, average, highest = values
+    if samples == 0 or None in (lowest, average, highest):
+        return None
+    return Spread(float(str(lowest)), float(str(average)), float(str(highest)), int(str(samples)))
 
 
 def row_from(values: tuple[object, ...]) -> MinuteRow:
-    numbers = [float(str(value)) for value in values[2:12]]
+    energy = values[14]
     return MinuteRow(
         minute_start=int(str(values[0])),
         samples=int(str(values[1])),
-        voltage=Spread(*numbers[0:3]),
-        current=Spread(*numbers[3:6]),
-        power=Spread(*numbers[6:9]),
-        energy_kwh=numbers[9],
-        main_output_on=bool(values[12]),
-        usb_ports=json.loads(str(values[13])),
+        voltage=spread_from(values[2:6]),
+        current=spread_from(values[6:10]),
+        power=spread_from(values[10:14]),
+        energy_kwh=None if energy is None else float(str(energy)),
+        main_output_on=bool(values[15]),
+        usb_ports=json.loads(str(values[16])),
     )

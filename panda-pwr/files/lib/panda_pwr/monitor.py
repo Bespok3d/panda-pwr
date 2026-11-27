@@ -13,12 +13,13 @@ from __future__ import annotations
 import logging
 import threading
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 
-from panda_pwr.firmware import DetectedFirmware, FirmwareFamily, detect_firmware
+from panda_pwr.firmware import detect_firmware
 from panda_pwr.monitor_state import ConnectionState, MonitorSnapshot
 from panda_pwr.problems import failure_sentence, not_recognized_sentence, not_set_up_state
-from panda_pwr.readers import FOLLOWING_FAILURES, ReaderTiming, follow_stock_v1, follow_v2
+from panda_pwr.readers import FOLLOWERS, FOLLOWING_FAILURES, ReaderTiming
 from panda_pwr.readings import PowerReading
 from panda_pwr.settings import PwrAddress, read_address_setting
 from panda_pwr.snapshot_store import SnapshotStore
@@ -26,11 +27,9 @@ from panda_pwr.websocket_connection import WebSocketConnection
 
 _log = logging.getLogger("bespok3d.panda_pwr")
 
-FOLLOWERS = {FirmwareFamily.V2: follow_v2, FirmwareFamily.STOCK_V1: follow_stock_v1}
 # A minute's cap kept a Panda PWR back on the network unread for 55 s (Daniel's check, 2026-11-27).
 LONGEST_RETRY_WAIT_SECONDS = 15.0
 SETTING_RECHECK_SECONDS = 5.0
-
 
 # After a run that brought readings (a silent spell, a changed address), go again almost at once.
 QUICK_RETRY_SECONDS = 0.5
@@ -107,7 +106,7 @@ class PwrMonitor:
                 problem=not_recognized_sentence(address),
             )
             return
-        follower = FOLLOWERS.get(firmware.family)
+        follower = FOLLOWERS.get(firmware.family) if firmware.has_readings() else None
         if follower is None:
             self._update(
                 state=ConnectionState.NO_READINGS_FOR_THIS_FIRMWARE,
@@ -130,7 +129,7 @@ class PwrMonitor:
     def take_firmware_version(self, version: str) -> None:
         firmware = self.snapshot().firmware
         if firmware is not None and firmware.version != version:
-            self._update(firmware=DetectedFirmware(firmware.family, version))
+            self._update(firmware=replace(firmware, version=version))
 
     def take_v2_connection(self, connection: WebSocketConnection | None) -> None:
         self._v2_connection = connection

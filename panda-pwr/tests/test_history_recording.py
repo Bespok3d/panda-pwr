@@ -13,7 +13,7 @@ from panda_pwr import history_recorder
 from panda_pwr.history_recorder import HistoryRecorder, HistoryTiming
 from panda_pwr.history_settings import DEFAULT_HISTORY_DAYS, read_history_days
 from panda_pwr.history_store import read_rows, write_rows
-from panda_pwr.minute_rollup import MinuteRollup, MinuteRow
+from panda_pwr.minute_rollup import MinuteRollup, MinuteRow, Spread
 
 TIMING = HistoryTiming(write_every_seconds=300.0, prune_every_seconds=3600.0)
 
@@ -51,7 +51,7 @@ def test_a_minute_becomes_one_row_with_its_spread() -> None:
     row = rollup.add(reading(50.0, energy=0.7), EVENING + 61)
     assert row is not None
     assert (row.minute_start, row.samples) == (EVENING, 2)
-    assert (row.power.lowest, row.power.average, row.power.highest) == (100.0, 150.0, 200.0)
+    assert row.power == Spread(100.0, 150.0, 200.0, 2)
     assert row.energy_kwh == 0.6
     assert row.usb_ports == {"USB-A": True, "USB-C": False}
 

@@ -7,16 +7,19 @@ The V2 holds one WebSocket open and takes what it pushes (every 4 to 12 s on mai
 for too long the connection is dropped and opened again: the V2 sends a full dump on connect, so
 that also brings a fresh reading.
 
-A stock V1 is asked `GET /update_ele_data` at a steady pace.
+A stock V1 is asked `GET /update_ele_data` at a steady pace, and DragonPWR `GET /api/v2/state`.
 """
 
 from __future__ import annotations
 
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Any, Protocol
 
 from panda_pwr.device_http import DeviceUnreachableError, get_json_object
+from panda_pwr.dragonpwr import DRAGONPWR_STATE_PATH, dragonpwr_reading_from
+from panda_pwr.firmware import FirmwareFamily
 from panda_pwr.protocols import (
     STOCK_V1_READINGS_PATH,
     V2_WEBSOCKET_PATH,
@@ -37,6 +40,7 @@ class ReaderTiming:
     # unreachable soon after the page says its readings are old (seen on 2026-11-26 with 60 s).
     silence_before_reconnect_seconds: float = 30.0
     stock_v1_poll_seconds: float = 5.0
+    dragonpwr_poll_seconds: float = 5.0
     connect_timeout_seconds: float = 5.0
     # How long a USB switch waits for the Panda PWR to report the new state.
     switch_confirm_seconds: float = 5.0
@@ -97,15 +101,37 @@ def hand_over_v2_update(message_text: str, received_at: float, sink: ReadingSink
         sink.take_reading(update.reading)
 
 
-def follow_stock_v1(address: PwrAddress, sink: ReadingSink, timing: ReaderTiming) -> None:
+ReadingParser = Callable[[dict[str, Any], float], PowerReading | None]
+
+
+def poll_for_readings(
+    address: PwrAddress, sink: ReadingSink, poll: tuple[str, ReadingParser, float]
+) -> None:
+    path, reading_in, pause_seconds = poll
     while not sink.should_stop_following():
-        ele_data = get_json_object(address, STOCK_V1_READINGS_PATH)
-        reading = None if ele_data is None else stock_v1_reading_from(ele_data, time.monotonic())
+        answer = get_json_object(address, path)
+        reading = None if answer is None else reading_in(answer, time.monotonic())
         if reading is None:
             raise UnexpectedAnswerError("the Panda PWR answered, but not with readings")
         sink.take_reading(reading)
-        sink.pause(timing.stock_v1_poll_seconds)
+        sink.pause(pause_seconds)
 
+
+def follow_stock_v1(address: PwrAddress, sink: ReadingSink, timing: ReaderTiming) -> None:
+    poll = (STOCK_V1_READINGS_PATH, stock_v1_reading_from, timing.stock_v1_poll_seconds)
+    poll_for_readings(address, sink, poll)
+
+
+def follow_dragonpwr(address: PwrAddress, sink: ReadingSink, timing: ReaderTiming) -> None:
+    poll = (DRAGONPWR_STATE_PATH, dragonpwr_reading_from, timing.dragonpwr_poll_seconds)
+    poll_for_readings(address, sink, poll)
+
+
+FOLLOWERS = {
+    FirmwareFamily.V2: follow_v2,
+    FirmwareFamily.STOCK_V1: follow_stock_v1,
+    FirmwareFamily.COMMUNITY_V1: follow_dragonpwr,
+}
 
 # Every way following can end short of a stop. Their messages are ours, except OSError's.
 FOLLOWING_FAILURES = (

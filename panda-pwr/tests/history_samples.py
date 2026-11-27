@@ -28,9 +28,9 @@ def minute_row(minute_start: int, power: float, energy: float, samples: int = 6)
     return MinuteRow(
         minute_start=minute_start,
         samples=samples,
-        voltage=Spread(229.0, 230.0, 231.0),
-        current=Spread(0.1, 0.2, 0.3),
-        power=Spread(power - 1, power, power + 1),
+        voltage=Spread(229.0, 230.0, 231.0, samples),
+        current=Spread(0.1, 0.2, 0.3, samples),
+        power=Spread(power - 1, power, power + 1, samples),
         energy_kwh=energy,
         main_output_on=True,
         usb_ports={"USB-A": True},

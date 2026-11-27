@@ -1,7 +1,9 @@
 # SPDX-FileCopyrightText: Copyright (C) 2026 Mauker and the Bespok3d contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The three firmware families as pretend devices, shaped after what was measured on 2026-11-26
-(DESIGN.md 3.1 and 3.2), with obviously fake secrets in every place a real device keeps one."""
+(DESIGN.md 3.1 and 3.2), with obviously fake secrets in every place a real device keeps one.
+DragonPWR's answers follow Daniel's simulator `dragon-pwr-sim` (its API-CONTRACT, DragonPWR at
+f87ee2b): the V1 profile, the partial meter."""
 
 from __future__ import annotations
 
@@ -104,11 +106,43 @@ def stock_v1_takes_usb_form(device: PretendPwr, path: str, form: str) -> None:
     device.answers["/update_ele_data"] = as_json({**ele_data, "usb_state": int(fields["usb"])})
 
 
-def pretend_community_v1() -> PretendPwr:
+DRAGONPWR_V1_CAPABILITIES = ["power_switch", "usb_switch", "polling"]
+DRAGONPWR_PARTIAL_METER = {
+    "status": "fresh", "voltage": 118.0, "current": 0.15, "power": None, "frequency": None,
+    "energy": None,
+    "reasons": {"energy": "not_implemented", "power": "parun_disabled",
+                "frequency": "frequency_disabled"},
+    "raw": {"voltage": 1, "current": 1},
+}
+
+
+def dragonpwr_info(capabilities: list[str]) -> dict[str, Any]:
+    return {
+        "device_id": "fixture-device-001", "boot_id": "fixture-boot-1",
+        "firmware": "0.0.1-synthetic", "product": "dragonpwr", "display_name": "DragonPWR",
+        "version": "0.0.1-synthetic", "capabilities": capabilities,
+        "ui": {"schema": 1, "product": "dragonpwr", "display_name": "DragonPWR"},
+    }
+
+
+def dragonpwr_state(meter: dict[str, Any] | None) -> dict[str, Any]:
+    return {
+        "device_id": "fixture-device-001", "boot_id": "fixture-boot-1",
+        "firmware": "0.0.1-synthetic", "outputs": {"mains": True, "usb1": False},
+        "restore": "off", "meter": meter, "printer": None,
+        "heap": {"free": 70000, "min_free": 60000, "largest_block": 50000},
+    }
+
+
+def pretend_community_v1(
+    capabilities: list[str] | None = None, meter: dict[str, Any] | None = None
+) -> PretendPwr:
+    """DragonPWR: its own API, and the compatibility zeros on `/update_ele_data` as a trap."""
     placeholders = {**STOCK_V1_ELE_DATA, "voltage": 0, "current": 0, "power": 0, "ele": 0}
     return PretendPwr(
         answers={
-            "/api/v2/info": as_json({"firmware": "example-0.0.1"}),
+            "/api/v2/info": as_json(dragonpwr_info(capabilities or DRAGONPWR_V1_CAPABILITIES)),
+            "/api/v2/state": as_json(dragonpwr_state(meter or DRAGONPWR_PARTIAL_METER)),
             "/update_ele_data": as_json(placeholders),
         },
         fallback=WEB_PAGE,

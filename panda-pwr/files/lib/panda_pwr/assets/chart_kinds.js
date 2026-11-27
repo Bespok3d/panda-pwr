@@ -3,7 +3,8 @@
 // The two kinds of history chart, on the frame and tooltip of charts.js: a line of the average
 // with a band from the lowest to the highest (series colour at 22%, edges at 45%), and columns
 // for the energy used in each step. A gap in the rows (the Panda PWR was off or unreachable) is a
-// gap in the line, never a straight line drawn across it.
+// gap in the line, never a straight line drawn across it, and so is a step whose quantity the
+// firmware did not measure (null in the history, DragonPWR).
 "use strict";
 
 (function addingTheChartKinds(charts) {
@@ -14,6 +15,14 @@
   const BAND_EDGE_OPACITY = 0.45;
   function stepRows(historyDocument) {
     return historyDocument.rows.map((row) => ({ row, at: Date.parse(row.time) / 1000 }));
+  }
+
+  function notMeasured(plot, text) {
+    plot.textContent = "";
+    const note = document.createElement("p");
+    note.className = "note";
+    note.textContent = text;
+    plot.appendChild(note);
   }
 
   function runsWithoutGaps(points, stepSeconds) {
@@ -77,8 +86,12 @@
   }
 
   function lineChart(plot, historyDocument, options) {
-    const points = stepRows(historyDocument);
     const spreadOf = (point) => point.row[options.quantity];
+    const points = stepRows(historyDocument).filter((point) => spreadOf(point) !== null);
+    if (!points.length) {
+      notMeasured(plot, "Not measured by this Panda PWR's firmware in this period.");
+      return;
+    }
     const lowest = Math.min(...points.map((point) => spreadOf(point).min),
       options.fromZero ? 0 : Infinity);
     const highest = Math.max(...points.map((point) => spreadOf(point).max));
@@ -128,6 +141,10 @@
   }
 
   function barChart(plot, historyDocument, options) {
+    if (historyDocument[options.quantity] === null) {
+      notMeasured(plot, "Not counted by this Panda PWR's firmware.");
+      return;
+    }
     const points = stepRows(historyDocument);
     const valueOf = (point) => point.row[options.quantity];
     const highest = Math.max(...points.map(valueOf), 0) || 0.001;
@@ -149,12 +166,12 @@
         return null;
       }
       halo.setAttribute("x", area.x(point.at));
-      return { left: area.x(point.at) + slot / 2, top: area.y(valueOf(point)) };
+      return { left: area.x(point.at) + slot / 2, top: area.y(valueOf(point) || 0) };
     }
     const show = charts.tooltip(plot);
     const centre = (at) => area.x(at) + slot / 2;
     followPointerAndKeys({ svg: area.svg, x: centre, show, mark }, points, (point) => [
-      `${valueOf(point).toFixed(options.decimals)} ${options.unit}`,
+      valueOf(point) === null ? "not counted" : `${valueOf(point).toFixed(options.decimals)} ${options.unit}`,
       charts.momentLabel(point.at),
     ]);
   }

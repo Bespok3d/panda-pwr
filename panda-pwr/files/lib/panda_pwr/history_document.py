@@ -7,6 +7,9 @@ Panda PWR's own page, or BIQU's app), so the value after the reset is what was u
 never counted as negative use. Average power comes from the counter too (`average_power.py`), except
 on a V1 whose energy unit is not confirmed, which keeps the readings' average; average current
 follows it.
+
+A quantity the firmware did not measure is null, never 0: a step's spread when none of its minutes
+had it, and the energy used when no minute had a counter value (DragonPWR counts no energy yet).
 """
 
 from __future__ import annotations
@@ -39,7 +42,7 @@ def history_document(
         bucket_document(query, index, list(bucket), used_by_minute, (intervals, rows))
         for index, bucket in groupby(rows, key=lambda row: bucket_index(row, query))
     ]
-    readings_average = combined([row.power for row in rows], rows)["avg"] if rows else None
+    readings_power = combined([row.power for row in rows])
     period_average = counted_watts(intervals, query.first, query.before)
     return {
         "from": iso_time(query.first),
@@ -48,28 +51,41 @@ def history_document(
         # False for a V1, whose energy unit is assumed to be kWh and not yet confirmed; None when
         # no firmware is recognized right now.
         "energy_unit_confirmed": energy_unit_confirmed,
-        "energy_used_kwh": round(sum(used_by_minute.values()), 6),
+        "energy_used_kwh": summed(list(used_by_minute.values())),
         # Average power and current both (named average_power_from in 0.0.11).
         "averages_from": AVERAGE_FROM_COUNTER if intervals else AVERAGE_FROM_READINGS,
-        "average_power_watts": rounded(period_average if intervals else readings_average),
+        "average_power_watts": rounded(
+            period_average if intervals else average_of(readings_power)
+        ),
         "rows": buckets,
     }
+
+
+def average_of(spread: dict[str, float] | None) -> float | None:
+    return None if spread is None else spread["avg"]
 
 
 def rounded(watts: float | None) -> float | None:
     return None if watts is None else round(watts, 4)
 
 
+def summed(energies: list[float | None]) -> float | None:
+    counted = [energy for energy in energies if energy is not None]
+    return round(sum(counted), 6) if counted else None
+
+
 def bucket_index(row: MinuteRow, query: HistoryQuery) -> int:
     return (row.minute_start - query.first) // query.step
 
 
-def energy_used_by_minute(rows: list[MinuteRow]) -> dict[int, float]:
-    used: dict[int, float] = {}
+def energy_used_by_minute(rows: list[MinuteRow]) -> dict[int, float | None]:
+    used: dict[int, float | None] = {}
     previous: float | None = None
     for row in rows:
-        used[row.minute_start] = energy_increase(previous, row.energy_kwh)
-        previous = row.energy_kwh
+        used[row.minute_start] = None
+        if row.energy_kwh is not None:
+            used[row.minute_start] = energy_increase(previous, row.energy_kwh)
+            previous = row.energy_kwh
     return used
 
 
@@ -77,38 +93,43 @@ def bucket_document(
     query: HistoryQuery,
     index: int,
     rows: list[MinuteRow],
-    used_by_minute: dict[int, float],
+    used_by_minute: dict[int, float | None],
     counted: tuple[list[CountedInterval], list[MinuteRow]],
 ) -> dict[str, Any]:
     bucket_start = query.first + index * query.step
     averages = counted_averages(*counted, bucket_start, query.step)
     last = rows[-1]
-    samples = sum(row.samples for row in rows)
+    energies = [row.energy_kwh for row in rows if row.energy_kwh is not None]
     return {
         "time": iso_time(bucket_start),
-        "samples": samples,
-        "voltage_volts": combined([row.voltage for row in rows], rows),
-        "current_amps": with_average(combined([row.current for row in rows], rows), averages.amps),
-        "power_watts": with_average(combined([row.power for row in rows], rows), averages.watts),
-        "energy_kwh": last.energy_kwh,
-        "energy_used_kwh": round(sum(used_by_minute[row.minute_start] for row in rows), 6),
+        "samples": sum(row.samples for row in rows),
+        "voltage_volts": combined([row.voltage for row in rows]),
+        "current_amps": with_average(combined([row.current for row in rows]), averages.amps),
+        "power_watts": with_average(combined([row.power for row in rows]), averages.watts),
+        "energy_kwh": energies[-1] if energies else None,
+        "energy_used_kwh": summed([used_by_minute[row.minute_start] for row in rows]),
         "main_output_on": last.main_output_on,
         "usb_ports": last.usb_ports,
     }
 
 
-def with_average(spread: dict[str, float], counted: float | None) -> dict[str, float]:
+def with_average(spread: dict[str, float] | None, counted: float | None) -> dict[str, float] | None:
     """The readings' lowest and highest; the average from the counter when it counted anything in
     the window, else the readings' average (a lone minute, or a V1)."""
-    return spread if counted is None else {**spread, "avg": round(counted, 4)}
+    if spread is None or counted is None:
+        return spread
+    return {**spread, "avg": round(counted, 4)}
 
 
-def combined(spreads: list[Spread], rows: list[MinuteRow]) -> dict[str, float]:
-    """Lowest, highest, and the average weighted by how many readings each minute held."""
-    samples = sum(row.samples for row in rows) or 1
-    weighted = sum(spread.average * row.samples for spread, row in zip(spreads, rows, strict=True))
+def combined(spreads: list[Spread | None]) -> dict[str, float] | None:
+    """Lowest, highest, and the average weighted by how many readings each spread holds."""
+    present = [spread for spread in spreads if spread is not None]
+    samples = sum(spread.samples for spread in present)
+    if not present or samples == 0:
+        return None
+    weighted = sum(spread.average * spread.samples for spread in present)
     return {
-        "min": min(spread.lowest for spread in spreads),
+        "min": min(spread.lowest for spread in present),
         "avg": round(weighted / samples, 4),
-        "max": max(spread.highest for spread in spreads),
+        "max": max(spread.highest for spread in present),
     }

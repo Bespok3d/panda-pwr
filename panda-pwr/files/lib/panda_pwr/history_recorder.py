@@ -17,6 +17,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
+from panda_pwr.history_schema import prepare_database
 from panda_pwr.history_settings import read_history_days
 from panda_pwr.history_store import forget_before, read_rows, write_rows
 from panda_pwr.minute_rollup import MinuteRollup, MinuteRow, combined_minute
@@ -52,6 +53,16 @@ class HistoryRecorder:
         self._lock = threading.Lock()
         self._last_write = clock()
         self._last_prune = 0.0
+        self._upgrade_an_older_file()
+
+    def _upgrade_an_older_file(self) -> None:
+        """Before anything reads it (history_schema.py); a new file is made at the first write."""
+        if not self.database.exists():
+            return
+        try:
+            prepare_database(self.database)
+        except (OSError, sqlite3.Error) as failure:
+            _log.warning("the history file could not be upgraded: %s", type(failure).__name__)
 
     def add(self, reading: PowerReading) -> None:
         now = self._clock()

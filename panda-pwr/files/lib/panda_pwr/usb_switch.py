@@ -18,7 +18,13 @@ from panda_pwr.monitor import PwrMonitor
 from panda_pwr.protocols import STOCK_V1_READINGS_PATH, stock_v1_reading_from
 from panda_pwr.readings import PowerReading
 from panda_pwr.status import STALE_AFTER_SECONDS
-from panda_pwr.usb_ports import UsbPortName, reading_label, stock_v1_usb_form, v2_usb_command
+from panda_pwr.usb_ports import (
+    UsbPortName,
+    can_switch,
+    reading_label,
+    stock_v1_usb_form,
+    v2_usb_command,
+)
 from panda_pwr.websocket_connection import WebSocketClosedError
 
 STOCK_V1_SWITCH_PATH = "/set"
@@ -39,6 +45,10 @@ def label_on_this_device(monitor: PwrMonitor, port: UsbPortName) -> tuple[Firmwa
     if firmware is None or not firmware.has_readings():
         raise UsbSwitchRefusedError(
             "no Panda PWR this plugin can switch is connected", HTTPStatus.SERVICE_UNAVAILABLE
+        )
+    if not can_switch(firmware.family):
+        raise UsbSwitchRefusedError(
+            "this plugin cannot switch this firmware's USB port yet", HTTPStatus.SERVICE_UNAVAILABLE
         )
     label = reading_label(firmware.family, port)
     if label is None:

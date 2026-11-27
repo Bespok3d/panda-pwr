@@ -80,6 +80,8 @@ def reading_document(reading: PowerReading | None, now: float) -> dict[str, Any]
         "power_watts": reading.power_watts,
         "energy_kwh": reading.energy_kwh,
         "energy_unit_confirmed": reading.energy_unit_confirmed,
+        # Our sentence for each quantity the firmware did not measure (DragonPWR).
+        "missing": dict(reading.missing),
         "main_output_on": reading.main_output_on,
         "usb_ports": [
             {"label": port.label, "switched_on": port.switched_on} for port in reading.usb_ports

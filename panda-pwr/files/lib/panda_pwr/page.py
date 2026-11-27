@@ -20,6 +20,7 @@ REFRESH_SECONDS = 5
 # The states the summary shows calmly. Every other state, and a stale reading, shows as a problem.
 CALM_STATES = frozenset({"reading", "connecting"})
 NOTHING_KEPT = "No readings are kept: the days of history are set to 0."
+NOT_MEASURED = "not measured"
 
 
 def render_status_page(version: str, status: dict[str, Any]) -> str:
@@ -87,17 +88,34 @@ def readings_section(reading: dict[str, Any] | None) -> str:
     switches = " &middot; ".join(
         f"{escape(label)}: {on_or_off(state)}" for label, state in switch_states(reading)
     )
-    return f'{stale_warning(reading)}<div class="tiles">{tiles}</div><p class="note">{switches}</p>'
+    missing = missing_note(reading)
+    return (
+        f'{stale_warning(reading)}<div class="tiles">{tiles}</div>{missing}'
+        f'<p class="note">{switches}</p>'
+    )
 
 
 def reading_tiles(reading: dict[str, Any]) -> list[tuple[str, str]]:
     energy_unit = "kWh" if reading["energy_unit_confirmed"] else "kWh (unit not yet confirmed)"
     return [
-        ("Power", f"{reading['power_watts']:.1f} W"),
-        ("Voltage", f"{reading['voltage_volts']:.1f} V"),
-        ("Current", f"{reading['current_amps']:.3f} A"),
-        ("Energy counter", f"{reading['energy_kwh']:.3f} {energy_unit}"),
+        ("Power", measured(reading["power_watts"], "{:.1f} W")),
+        ("Voltage", measured(reading["voltage_volts"], "{:.1f} V")),
+        ("Current", measured(reading["current_amps"], "{:.3f} A")),
+        ("Energy counter", measured(reading["energy_kwh"], "{:.3f} " + energy_unit)),
     ]
+
+
+def measured(value: float | None, form: str) -> str:
+    return NOT_MEASURED if value is None else form.format(value)
+
+
+def missing_note(reading: dict[str, Any]) -> str:
+    """Why a tile says "not measured", in our words (dragonpwr.py), one quantity after another."""
+    reasons = reading.get("missing") or {}
+    if not reasons:
+        return ""
+    parts = "; ".join(f"{quantity}: {why}" for quantity, why in reasons.items())
+    return paragraph("note", f"Not measured by this Panda PWR's firmware ({parts}).")
 
 
 def switch_states(reading: dict[str, Any]) -> list[tuple[str, bool]]:

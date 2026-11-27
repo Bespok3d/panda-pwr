@@ -10,6 +10,7 @@ import socket
 import pytest
 from fake_devices import (
     FAKE_SECRETS,
+    as_json,
     pretend_community_v1,
     pretend_stock_v1,
     pretend_unknown_device,
@@ -40,9 +41,21 @@ def test_a_stock_v1_is_recognized_and_only_its_version_is_kept() -> None:
 
 def test_the_community_firmware_is_recognized_before_its_placeholders_pass_for_stock() -> None:
     found = detected_at(pretend_community_v1())
-    assert found is not None
-    assert found.family == FirmwareFamily.COMMUNITY_V1
+    assert found == DetectedFirmware(FirmwareFamily.COMMUNITY_V1, "0.0.1-synthetic")
+    assert found.has_readings()
+
+
+def test_dragonpwr_without_the_v1_s_capabilities_is_named_and_not_read() -> None:
+    # DragonPWR on the V2's hardware advertises polling alone, with no meter or outputs to read.
+    found = detected_at(pretend_community_v1(capabilities=["polling"]))
+    assert found is not None and found.family == FirmwareFamily.COMMUNITY_V1
     assert not found.has_readings()
+
+
+def test_an_api_v2_info_that_is_not_dragonpwr_is_not_taken_for_it() -> None:
+    device = pretend_community_v1()
+    device.answers["/api/v2/info"] = as_json({"product": "something-else"})
+    assert detected_at(device) is None
 
 
 def test_a_device_answering_every_path_with_a_page_is_not_recognized() -> None:
