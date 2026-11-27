@@ -135,8 +135,13 @@ Read (BIQU's `pwr_api.md` in `bigtreetech/PandaPWR`, written for V1):
   - **After a completed cut, a mains cycle brought the output back ON**, disarmed (state 0,
     `auto_poweroff` 0). So a printer switched off by the plugin turns on again after any mains
     outage, as after Part C.
-  - Not characterized: armed while off and switched on before it expired (his CD09). The plugin never
-    arms while the output is off (the U1 runs from it), so it is not needed.
+  - **Armed while off, then switched on by hand (his CD09 repeat, 2026-11-27):** the countdown carried
+    on through the switch-on (79 left while off, 78 just after, no reset or pause) and cut at its end.
+    So a printer switched on while a countdown runs is cut when it ends; step 9 (cancel at service
+    start) covers that too, if the service starts first.
+  - **Cancel, his focused test (2026-11-27):** `countdown_ctl=0` stopped it (state 0, the count back to
+    the preset, no cut in 90 s, `auto_poweroff` still "1"); a separate `auto_poweroff=0` then cleared
+    the flag (20 s verified disarmed, output ON). The two in one request were not tried.
 - `factory=1` and `reset_usage=1` are never sent by the plugin (destructive). `power=0` is never sent
   (section 2). `power=1` is not needed (if the printer is running, it is on).
 
@@ -283,10 +288,10 @@ countdown is not measured yet.
    (measured). Next boot, the page shows the last power-off with its time and the reason it happened
    (kept in a declared `data` directory).
 8. **Cancel**: V2 `{"pwr_info":{"countdown_config":0}}` (measured: stopped, `sw_auto_power_off` 0,
-   the count reset, no cut); V1 `countdown_ctl=0` (measured by Daniel: state 0, no cut, **but
-   `auto_poweroff` stays 1**). Confirmed by a reading of the countdown's state, never of the
-   auto-off flag or the count. Whether `countdown_ctl=0&auto_poweroff=0` also clears the V1's flag is
-   not measured; a leftover flag did nothing in the 90 s watched.
+   the count reset, no cut); V1 `countdown_ctl=0`, confirmed by `countdown_state` 0, **then**
+   `auto_poweroff=0`, confirmed by the flag at "0" (both measured by Daniel, as two requests; the
+   stop alone leaves the flag at 1, which did nothing in the 90 s watched). Confirmed by readings,
+   never by the count. The two in one request are not measured.
 9. **At service start, a running countdown is cancelled** (decided 2026-11-27, Mauricio), because
    **both the V2 and the V1 keep a countdown across a power cycle and restore their main output ON**
    (measured on each): after
