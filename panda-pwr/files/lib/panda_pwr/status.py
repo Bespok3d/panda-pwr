@@ -11,7 +11,7 @@ from __future__ import annotations
 from typing import Any
 
 from panda_pwr.firmware import DetectedFirmware
-from panda_pwr.freshness import stale_after_seconds
+from panda_pwr.freshness import reading_is_current, stale_after_seconds
 from panda_pwr.monitor_state import ConnectionState, MonitorSnapshot
 from panda_pwr.readings import PowerReading
 
@@ -41,6 +41,9 @@ STALE_WHILE_READING_SUMMARY = (
 
 def status_document(snapshot: MonitorSnapshot, now: float) -> dict[str, Any]:
     reading = reading_document(snapshot.reading, now, stale_after_seconds(snapshot.firmware))
+    if reading is not None:
+        # Both signals together: fresh, and for a V2 still connected (freshness.py).
+        reading["current"] = reading_is_current(snapshot, now)
     return {
         "state": snapshot.state.value,
         # The connection's liveness; the reading's own `stale` is the measurement's freshness.

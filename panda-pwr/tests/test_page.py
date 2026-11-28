@@ -35,7 +35,7 @@ SAMPLE_STATUS: dict[str, Any] = {
     "reading": {"voltage_volts": 231.0, "current_amps": 0.52, "power_watts": 120.4,
                 "energy_kwh": 0.013, "energy_unit_confirmed": True, "main_output_on": True,
                 "usb_ports": [{"label": "USB-A", "switched_on": True}], "age_seconds": 2.0,
-                "stale": False},
+                "stale": False, "current": True},
     "problem": None,
 }
 
@@ -77,9 +77,16 @@ def test_the_readings_are_shown_with_their_units() -> None:
 
 
 def test_a_stale_reading_is_said_to_be_stale() -> None:
-    stale = {**SAMPLE_STATUS["reading"], "stale": True, "age_seconds": 95.0}
+    stale = {**SAMPLE_STATUS["reading"], "stale": True, "current": False, "age_seconds": 95.0}
     assert "95 seconds old" in page_for(reading=stale)
     assert "seconds old" not in page_for()
+
+
+def test_a_lost_v2s_last_reading_is_said_not_to_be_current() -> None:
+    # 0.0.15 as first built, on his U1 (2026-11-28): the V2 unplugged, "not reachable" above its
+    # last values with no word that they were old, because they were still fresh by age.
+    lost = {**SAMPLE_STATUS["reading"], "stale": False, "current": False, "age_seconds": 26.0}
+    assert "26 seconds old: not current" in page_for(state="unreachable", reading=lost)
 
 
 def test_an_unconfirmed_energy_unit_is_said_to_be_unconfirmed() -> None:
@@ -107,6 +114,6 @@ def summary_paragraph(page: str) -> str:
 
 def test_the_summary_is_calm_only_while_reading_current_values() -> None:
     assert 'class="status"' in summary_paragraph(page_for())
-    stale = {**SAMPLE_STATUS["reading"], "stale": True, "age_seconds": 40.0}
+    stale = {**SAMPLE_STATUS["reading"], "stale": True, "current": False, "age_seconds": 40.0}
     assert 'class="problem"' in summary_paragraph(page_for(reading=stale))
     assert 'class="problem"' in summary_paragraph(page_for(state="unreachable"))

@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import http.client
 import json
 import threading
@@ -11,6 +12,7 @@ from pathlib import Path
 
 import pytest
 from history_samples import EVENING, minute_row, reading
+from panda_pwr.firmware import DetectedFirmware, FirmwareFamily
 from panda_pwr.history_document import history_document
 from panda_pwr.history_query import (
     DEFAULT_SPAN_SECONDS,
@@ -105,6 +107,16 @@ def test_metrics_leave_out_an_energy_counter_whose_unit_is_not_confirmed() -> No
     assert "panda_pwr_energy_kwh_total" not in text
     assert "panda_pwr_power_watts 115.0" in text
     assert 'panda_pwr_switch_on{output="printer"} 1' in text
+
+
+def test_metrics_leave_out_a_lost_v2s_last_reading() -> None:
+    # 0.0.15 as first built would have published it as up for 2 minutes after the V2 was lost.
+    lost_v2 = dataclasses.replace(
+        snapshot_with(received_at=100.0),
+        state=ConnectionState.UNREACHABLE,
+        firmware=DetectedFirmware(FirmwareFamily.V2, "V1.0.0"),
+    )
+    assert "panda_pwr_up 0" in metrics_text(lost_v2, now=105.0)
 
 
 def test_metrics_leave_out_a_stale_or_missing_reading() -> None:

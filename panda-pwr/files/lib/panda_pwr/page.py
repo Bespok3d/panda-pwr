@@ -58,8 +58,8 @@ def history_section(history: dict[str, Any] | None) -> str:
 
 def summary_class(status: dict[str, Any]) -> str:
     reading = status.get("reading")
-    stale = reading is not None and reading["stale"]
-    return "status" if status["state"] in CALM_STATES and not stale else "problem"
+    not_current = reading is not None and not reading["current"]
+    return "status" if status["state"] in CALM_STATES and not not_current else "problem"
 
 
 def paragraph(css_class: str, text: str | None) -> str:
@@ -128,7 +128,7 @@ def on_or_off(switched_on: bool) -> str:
 
 
 def stale_warning(reading: dict[str, Any]) -> str:
-    if not reading["stale"]:
+    if reading["current"]:
         return ""
     return paragraph(
         "problem", f"These readings are {reading['age_seconds']:.0f} seconds old: not current."

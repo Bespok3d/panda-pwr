@@ -7,11 +7,13 @@ sends a reading only when something changes, and was seen quiet for up to 56 sec
 took 30 seconds of quiet as a lost connection, so it kept reconnecting, and the page briefly showed
 the readings as not current. Now the connection is watched by the network itself (TCP keepalive),
 which tells a quiet V2 from one that is gone: a V2 taken off mains is still noticed about 25
-seconds after its last reading. A V2's reading now counts as current for up to 2 minutes, a V1's
-still for 30 seconds, because a V1 is asked every 5 seconds.
+seconds after its last reading. A V2's reading now counts as current for up to 2 minutes while the
+V2 is still connected, and no longer once it is lost; a V1's still for 30 seconds, because a V1 is
+asked every 5 seconds.
 
 `/panda-pwr/status` now says whether the connection is alive (`connection_live`) separately from
-whether the reading is current (`stale`, with the limit in `stale_after_seconds`). The plugin's log
+whether the reading is fresh (`stale`, with the limit in `stale_after_seconds`), and puts both
+together in the reading's `current`. The plugin's log
 also says when it starts reading the Panda PWR again after losing it, so a recovery can be timed.
 
 The plugin never sends a WebSocket ping to the V2: the V2 does not answer one, and drops the

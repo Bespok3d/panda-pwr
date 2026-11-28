@@ -60,6 +60,16 @@ def test_a_quiet_v2_keeps_its_last_value_current_past_its_longest_measured_silen
     assert reading["stale_after_seconds"] == V2_STALE_AFTER_SECONDS
 
 
+def test_a_lost_polled_firmwares_fresh_reading_stays_current_until_30_seconds() -> None:
+    # Unchanged from 0.0.14 for a V1: its age already says when the asking stopped.
+    lost_v1 = replace(
+        SNAPSHOT,
+        state=ConnectionState.UNREACHABLE,
+        firmware=DetectedFirmware(FirmwareFamily.STOCK_V1, "1.0"),
+    )
+    assert status_document(lost_v1, now=110.0)["reading"]["current"] is True
+
+
 def test_a_polled_firmware_still_turns_stale_after_30_seconds() -> None:
     stock_v1 = replace(SNAPSHOT, firmware=DetectedFirmware(FirmwareFamily.STOCK_V1, "1.0"))
     reading = status_document(stock_v1, now=100.0 + POLLED_STALE_AFTER_SECONDS + 1)["reading"]
@@ -71,6 +81,7 @@ def test_liveness_and_freshness_are_reported_apart() -> None:
     live_with_a_stale_reading = status_document(SNAPSHOT, now=100.0 + V2_STALE_AFTER_SECONDS + 1)
     lost = status_document(lost_with_a_fresh_reading, now=101.0)
     assert (lost["connection_live"], lost["reading"]["stale"]) == (False, False)
+    assert lost["reading"]["current"] is False
     assert live_with_a_stale_reading["connection_live"] is True
     assert live_with_a_stale_reading["reading"]["stale"] is True
 
