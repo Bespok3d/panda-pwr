@@ -7,12 +7,13 @@ power, measures what the printer draws, and has a USB port it can switch on and 
 
 ## What this version does
 
-**Version 0.0.14 shows your Panda PWR's live readings, keeps their history and charts it, and makes
+**Version 0.0.15 shows your Panda PWR's live readings, keeps their history and charts it, and makes
 its USB ports switches in Fluidd and Mainsail.** Its page, reachable from the Bespok3d app
 and at `/panda-pwr/` on your printer, shows the voltage, current, power and energy used, and whether
 the printer's power and the USB ports are on. It refreshes every few seconds. A reading that has
-stopped arriving is marked as not current, and a Panda PWR that cannot be reached is said to be
-unreachable, with the reason.
+stopped arriving is marked as not current (after 2 minutes on a V2, which sends a reading only when
+something changes, and after 30 seconds on a V1), and a Panda PWR that cannot be reached is said to
+be unreachable, with the reason.
 
 | Your Panda PWR | What you get |
 | --- | --- |

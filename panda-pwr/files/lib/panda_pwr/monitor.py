@@ -122,6 +122,8 @@ class PwrMonitor:
 
     def take_reading(self, reading: PowerReading) -> None:
         self._readings_this_time += 1
+        if self._readings_this_time == 1:  # Logged once a connection reads, so recovery shows.
+            _log.info("reading the Panda PWR at %s", self.snapshot().address)
         self._update(state=ConnectionState.READING, reading=reading, problem=None)
         if self._on_reading is not None:
             self._on_reading(reading)

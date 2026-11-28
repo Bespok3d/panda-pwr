@@ -11,11 +11,9 @@ from __future__ import annotations
 from typing import Any
 
 from panda_pwr.firmware import DetectedFirmware
+from panda_pwr.freshness import stale_after_seconds
 from panda_pwr.monitor_state import ConnectionState, MonitorSnapshot
 from panda_pwr.readings import PowerReading
-
-# The V2 pushes every 4 to 12 s on mains, a stock V1 is asked every 5 s (DESIGN.md 4).
-STALE_AFTER_SECONDS = 30.0
 
 STATE_SUMMARIES = {
     ConnectionState.NOT_SET_UP: (
@@ -42,9 +40,11 @@ STALE_WHILE_READING_SUMMARY = (
 
 
 def status_document(snapshot: MonitorSnapshot, now: float) -> dict[str, Any]:
-    reading = reading_document(snapshot.reading, now)
+    reading = reading_document(snapshot.reading, now, stale_after_seconds(snapshot.firmware))
     return {
         "state": snapshot.state.value,
+        # The connection's liveness; the reading's own `stale` is the measurement's freshness.
+        "connection_live": snapshot.state == ConnectionState.READING,
         "summary": summary_for(snapshot.state, reading),
         "address": snapshot.address,
         "firmware": firmware_document(snapshot.firmware),
@@ -70,7 +70,9 @@ def firmware_document(firmware: DetectedFirmware | None) -> dict[str, Any] | Non
     }
 
 
-def reading_document(reading: PowerReading | None, now: float) -> dict[str, Any] | None:
+def reading_document(
+    reading: PowerReading | None, now: float, stale_after: float
+) -> dict[str, Any] | None:
     if reading is None:
         return None
     age_seconds = max(0.0, now - reading.received_at)
@@ -87,5 +89,6 @@ def reading_document(reading: PowerReading | None, now: float) -> dict[str, Any]
             {"label": port.label, "switched_on": port.switched_on} for port in reading.usb_ports
         ],
         "age_seconds": round(age_seconds, 1),
-        "stale": age_seconds > STALE_AFTER_SECONDS,
+        "stale_after_seconds": stale_after,
+        "stale": age_seconds > stale_after,
     }

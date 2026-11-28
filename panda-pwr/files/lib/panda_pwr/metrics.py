@@ -14,9 +14,9 @@ stock V1's is not; Daniel's check, 2026-11-27).
 
 from __future__ import annotations
 
+from panda_pwr.freshness import reading_is_current
 from panda_pwr.monitor_state import MonitorSnapshot
 from panda_pwr.readings import PowerReading
-from panda_pwr.status import STALE_AFTER_SECONDS
 
 METRICS_CONTENT_TYPE = "text/plain; version=0.0.4; charset=utf-8"
 
@@ -35,7 +35,7 @@ def metric(name: str, kind: str, help_text: str, samples: list[str]) -> str:
 
 def metrics_text(snapshot: MonitorSnapshot, now: float) -> str:
     reading = snapshot.reading
-    current = reading is not None and now - reading.received_at <= STALE_AFTER_SECONDS
+    current = reading_is_current(snapshot, now)
     up = metric("panda_pwr_up", "gauge", "1 while current readings arrive.", [
         f"panda_pwr_up {int(current)}"
     ])

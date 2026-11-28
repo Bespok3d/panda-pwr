@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.0.15
+
+A Panda PWR V2 with nothing switched on behind it no longer drops out every few minutes. An idle V2
+sends a reading only when something changes, and was seen quiet for up to 56 seconds. The plugin
+took 30 seconds of quiet as a lost connection, so it kept reconnecting, and the page briefly showed
+the readings as not current. Now the connection is watched by the network itself (TCP keepalive),
+which tells a quiet V2 from one that is gone: a V2 taken off mains is still noticed about 25
+seconds after its last reading. A V2's reading now counts as current for up to 2 minutes, a V1's
+still for 30 seconds, because a V1 is asked every 5 seconds.
+
+`/panda-pwr/status` now says whether the connection is alive (`connection_live`) separately from
+whether the reading is current (`stale`, with the limit in `stale_after_seconds`). The plugin's log
+also says when it starts reading the Panda PWR again after losing it, so a recovery can be timed.
+
+The plugin never sends a WebSocket ping to the V2: the V2 does not answer one, and drops the
+connection after the second.
+
 ## 0.0.14
 
 A Panda PWR V1 on the DragonPWR community firmware is now read, through that firmware's own API.

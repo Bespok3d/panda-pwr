@@ -1,15 +1,18 @@
 # SPDX-FileCopyrightText: Copyright (C) 2026 Mauker and the Bespok3d contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The status document: a reading's age, and the point where it is called stale."""
+"""The status document: a reading's age, the point where it is called stale for each family, and
+the connection's liveness kept apart from it (Daniel, 2026-11-28)."""
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from panda_pwr.firmware import DetectedFirmware, FirmwareFamily
+from panda_pwr.freshness import POLLED_STALE_AFTER_SECONDS, V2_STALE_AFTER_SECONDS
 from panda_pwr.monitor_state import ConnectionState, MonitorSnapshot
 from panda_pwr.readers import ReaderTiming
 from panda_pwr.readings import PowerReading, UsbPort
 from panda_pwr.status import (
-    STALE_AFTER_SECONDS,
     STALE_WHILE_READING_SUMMARY,
     STATE_SUMMARIES,
     status_document,
@@ -41,8 +44,35 @@ def test_a_fresh_reading_is_not_stale() -> None:
 
 
 def test_a_reading_older_than_the_limit_is_stale() -> None:
-    reading = status_document(SNAPSHOT, now=100.0 + STALE_AFTER_SECONDS + 1)["reading"]
+    reading = status_document(SNAPSHOT, now=100.0 + V2_STALE_AFTER_SECONDS + 1)["reading"]
     assert reading["stale"] is True
+
+
+# An idle V2 pushes only on a change and was quiet for up to 56 s (measured 2026-11-28); 0.0.14
+# called its readings stale after 30 s and dropped the connection every few minutes for nothing.
+LONGEST_MEASURED_V2_QUIET_SECONDS = 56.0
+
+
+def test_a_quiet_v2_keeps_its_last_value_current_past_its_longest_measured_silence() -> None:
+    quiet_until = 100.0 + LONGEST_MEASURED_V2_QUIET_SECONDS + 5
+    reading = status_document(SNAPSHOT, now=quiet_until)["reading"]
+    assert reading["stale"] is False
+    assert reading["stale_after_seconds"] == V2_STALE_AFTER_SECONDS
+
+
+def test_a_polled_firmware_still_turns_stale_after_30_seconds() -> None:
+    stock_v1 = replace(SNAPSHOT, firmware=DetectedFirmware(FirmwareFamily.STOCK_V1, "1.0"))
+    reading = status_document(stock_v1, now=100.0 + POLLED_STALE_AFTER_SECONDS + 1)["reading"]
+    assert reading["stale"] is True
+
+
+def test_liveness_and_freshness_are_reported_apart() -> None:
+    lost_with_a_fresh_reading = replace(SNAPSHOT, state=ConnectionState.UNREACHABLE)
+    live_with_a_stale_reading = status_document(SNAPSHOT, now=100.0 + V2_STALE_AFTER_SECONDS + 1)
+    lost = status_document(lost_with_a_fresh_reading, now=101.0)
+    assert (lost["connection_live"], lost["reading"]["stale"]) == (False, False)
+    assert live_with_a_stale_reading["connection_live"] is True
+    assert live_with_a_stale_reading["reading"]["stale"] is True
 
 
 def test_every_state_has_a_summary() -> None:
@@ -62,10 +92,14 @@ def test_the_firmware_is_named() -> None:
 def test_a_stale_reading_is_not_summed_up_as_reading() -> None:
     # Seen on 2026-11-26: the V2 off mains, "Reading the Panda PWR." above 55-second-old readings.
     fresh = status_document(SNAPSHOT, now=110.0)
-    stale = status_document(SNAPSHOT, now=100.0 + STALE_AFTER_SECONDS + 1)
+    stale = status_document(SNAPSHOT, now=100.0 + V2_STALE_AFTER_SECONDS + 1)
     assert fresh["summary"] == STATE_SUMMARIES[ConnectionState.READING]
     assert stale["summary"] == STALE_WHILE_READING_SUMMARY
 
 
 def test_a_silent_v2_is_given_up_on_by_the_time_its_reading_is_stale() -> None:
-    assert ReaderTiming().silence_before_reconnect_seconds <= STALE_AFTER_SECONDS
+    assert ReaderTiming().silence_before_reconnect_seconds <= V2_STALE_AFTER_SECONDS
+
+
+def test_a_quiet_v2_is_not_given_up_on_within_its_longest_measured_silence() -> None:
+    assert ReaderTiming().silence_before_reconnect_seconds > 2 * LONGEST_MEASURED_V2_QUIET_SECONDS

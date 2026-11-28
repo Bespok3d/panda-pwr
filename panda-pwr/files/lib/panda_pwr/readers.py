@@ -2,10 +2,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Following one Panda PWR until the connection fails or the monitor says stop. Read-only.
 
-The V2 holds one WebSocket open and takes what it pushes (every 4 to 12 s on mains, measured
-2026-11-26). Nothing is ever sent on it but the protocol's own control frames. When it falls silent
-for too long the connection is dropped and opened again: the V2 sends a full dump on connect, so
-that also brings a fresh reading.
+The V2 holds one WebSocket open and takes what it pushes: every 4 to 12 s under a load (measured
+2026-11-26), only on a change when idle, quiet for up to 56 s (measured 2026-11-28). Nothing is
+ever sent on it but the protocol's own control frames, never a ping (the V2 resets the connection
+on one). TCP keepalive notices a V2 that is gone (`tcp_keepalive.py`); after a long silence the
+connection is dropped and opened again anyway: the V2 sends a full dump on connect, so that brings
+a fresh reading.
 
 A stock V1 is asked `GET /update_ele_data` at a steady pace, and DragonPWR `GET /api/v2/state`.
 """
@@ -20,6 +22,7 @@ from typing import Any, Protocol
 from panda_pwr.device_http import DeviceUnreachableError, get_json_object
 from panda_pwr.dragonpwr import DRAGONPWR_STATE_PATH, dragonpwr_reading_from
 from panda_pwr.firmware import FirmwareFamily
+from panda_pwr.freshness import V2_STALE_AFTER_SECONDS
 from panda_pwr.protocols import (
     STOCK_V1_READINGS_PATH,
     V2_WEBSOCKET_PATH,
@@ -28,6 +31,7 @@ from panda_pwr.protocols import (
 )
 from panda_pwr.readings import PowerReading
 from panda_pwr.settings import PwrAddress
+from panda_pwr.tcp_keepalive import turn_on_keepalive
 from panda_pwr.websocket_connection import WebSocketClosedError, WebSocketConnection
 from panda_pwr.websocket_handshake import WebSocketRefusedError, connect_websocket
 
@@ -36,9 +40,9 @@ from panda_pwr.websocket_handshake import WebSocketRefusedError, connect_websock
 class ReaderTiming:
     # How long one wait for the device may block before the monitor gets a look in.
     idle_tick_seconds: float = 2.0
-    # As long as a reading takes to turn stale (status.py), so a V2 that lost its mains is found
-    # unreachable soon after the page says its readings are old (seen on 2026-11-26 with 60 s).
-    silence_before_reconnect_seconds: float = 30.0
+    # As long as a V2's reading takes to turn stale (freshness.py). TCP keepalive finds a V2 that
+    # is gone long before; this only catches a V2 that stays connected and stops sending.
+    silence_before_reconnect_seconds: float = V2_STALE_AFTER_SECONDS
     stock_v1_poll_seconds: float = 5.0
     dragonpwr_poll_seconds: float = 5.0
     connect_timeout_seconds: float = 5.0
@@ -70,6 +74,7 @@ def follow_v2(address: PwrAddress, sink: ReadingSink, timing: ReaderTiming) -> N
     raw_socket, early_bytes = connect_websocket(
         address, V2_WEBSOCKET_PATH, timing.connect_timeout_seconds
     )
+    turn_on_keepalive(raw_socket)
     raw_socket.settimeout(timing.idle_tick_seconds)
     connection = WebSocketConnection(raw_socket, early_bytes)
     sink.take_v2_connection(connection)

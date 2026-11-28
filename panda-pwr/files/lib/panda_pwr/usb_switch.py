@@ -14,10 +14,10 @@ from http import HTTPStatus
 
 from panda_pwr.device_http import DeviceUnreachableError, get_json_object, post_form
 from panda_pwr.firmware import FirmwareFamily
+from panda_pwr.freshness import reading_is_current
 from panda_pwr.monitor import PwrMonitor
 from panda_pwr.protocols import STOCK_V1_READINGS_PATH, stock_v1_reading_from
 from panda_pwr.readings import PowerReading
-from panda_pwr.status import STALE_AFTER_SECONDS
 from panda_pwr.usb_ports import (
     UsbPortName,
     can_switch,
@@ -58,10 +58,10 @@ def label_on_this_device(monitor: PwrMonitor, port: UsbPortName) -> tuple[Firmwa
 
 def usb_port_state(monitor: PwrMonitor, port: UsbPortName) -> bool:
     _, label = label_on_this_device(monitor, port)
-    reading = monitor.snapshot().reading
+    snapshot = monitor.snapshot()
+    reading = snapshot.reading
     state = None if reading is None else port_state_in(reading, label)
-    current = reading is not None and time.monotonic() - reading.received_at <= STALE_AFTER_SECONDS
-    if state is None or not current:
+    if state is None or not reading_is_current(snapshot, time.monotonic()):
         raise UsbSwitchRefusedError(
             "no current reading from the Panda PWR", HTTPStatus.SERVICE_UNAVAILABLE
         )
