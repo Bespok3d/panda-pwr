@@ -16,11 +16,11 @@ from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 
-from panda_pwr.firmware import detect_firmware
 from panda_pwr.monitor_state import ConnectionState, MonitorSnapshot
-from panda_pwr.problems import failure_sentence, not_recognized_sentence, not_set_up_state
-from panda_pwr.readers import FOLLOWERS, FOLLOWING_FAILURES, ReaderTiming
+from panda_pwr.problems import failure_sentence, not_set_up_state
+from panda_pwr.readers import FOLLOWING_FAILURES, ReaderTiming
 from panda_pwr.readings import PowerReading
+from panda_pwr.recognition import Recognition, recognize
 from panda_pwr.settings import PwrAddress, read_address_setting
 from panda_pwr.snapshot_store import SnapshotStore
 from panda_pwr.websocket_connection import WebSocketConnection
@@ -97,26 +97,20 @@ class PwrMonitor:
         return self._readings_this_time > 0
 
     def _recognize_and_follow(self, address: PwrAddress) -> None:
-        firmware = detect_firmware(address)
-        if firmware is None:
-            self._update(
-                state=ConnectionState.NOT_RECOGNIZED,
-                firmware=None,
-                reading=None,
-                problem=not_recognized_sentence(address),
-            )
+        recognition = recognize(address)
+        if recognition.follower is None:
+            self._show_not_followed(recognition)
             return
-        follower = FOLLOWERS.get(firmware.family) if firmware.has_readings() else None
-        if follower is None:
-            self._update(
-                state=ConnectionState.NO_READINGS_FOR_THIS_FIRMWARE,
-                firmware=firmware,
-                reading=None,
-                problem=None,
-            )
-            return
-        self._update(firmware=firmware)
-        follower(address, self, self.timing)
+        self._update(firmware=recognition.firmware)
+        recognition.follower(address, self, self.timing)
+
+    def _show_not_followed(self, recognition: Recognition) -> None:
+        state = recognition.blocked_state or ConnectionState.NOT_RECOGNIZED
+        if self.snapshot().state != state:  # Once on entering it, not on every retry.
+            _log.info("not following the Panda PWR at %s: %s", self.snapshot().address, state.value)
+        self._update(
+            state=state, firmware=recognition.firmware, reading=None, problem=recognition.problem
+        )
 
     # The ReadingSink the followers report to.
 

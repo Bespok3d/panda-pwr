@@ -30,6 +30,11 @@ STATE_SUMMARIES = {
     ConnectionState.NO_READINGS_FOR_THIS_FIRMWARE: (
         "This firmware was recognized, but this version of the plugin cannot read it yet."
     ),
+    ConnectionState.LOGIN_REQUIRED: (
+        "High Security is on in the Panda PWR, so it shares nothing without a login, and this "
+        "version of the plugin cannot log in yet. To use the plugin, turn High Security off on the "
+        "Panda PWR's own page, under Settings."
+    ),
 }
 
 

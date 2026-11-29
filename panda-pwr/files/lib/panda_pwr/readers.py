@@ -132,7 +132,9 @@ def follow_dragonpwr(address: PwrAddress, sink: ReadingSink, timing: ReaderTimin
     poll_for_readings(address, sink, poll)
 
 
-FOLLOWERS = {
+Follower = Callable[[PwrAddress, ReadingSink, ReaderTiming], None]
+
+FOLLOWERS: dict[FirmwareFamily, Follower] = {
     FirmwareFamily.V2: follow_v2,
     FirmwareFamily.STOCK_V1: follow_stock_v1,
     FirmwareFamily.COMMUNITY_V1: follow_dragonpwr,

@@ -19,6 +19,8 @@ class ConnectionState(Enum):
     UNREACHABLE = "unreachable"
     NOT_RECOGNIZED = "not-recognized"
     NO_READINGS_FOR_THIS_FIRMWARE = "no-readings-for-this-firmware"
+    # A V2 with High Security on: recognized, and nothing shared without a login.
+    LOGIN_REQUIRED = "login-required"
 
 
 @dataclass(frozen=True)

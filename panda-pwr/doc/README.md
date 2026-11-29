@@ -100,8 +100,9 @@ afterwards. If anything about that is in doubt, the printer stays on.
   it on a network you trust.
 - With High Security off, a V2 sends your Wi-Fi password to anything on your network that connects
   to it. This plugin keeps only the readings and the firmware version from that message and drops
-  the rest at once: it is never logged, stored or shown. Whether the plugin still works with High
-  Security on has not been tried yet.
+  the rest at once: it is never logged, stored or shown. With High Security on, the V2 sends nothing
+  without a login, which closes that leak, but this version of the plugin cannot read it then: its
+  page says High Security is on. Turn High Security off to use the plugin, for now.
 - This is an `experiment` release: expect it to change.
 
 ## Requirements

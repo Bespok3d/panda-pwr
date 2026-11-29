@@ -10,7 +10,8 @@ Rule Zero applies.
 reachable" about 25 s later and its last values are shown as not current). Milestones 0, 1, 2 and 2b
 passed on his V2. A stock V1 passed with Daniel (the USB switches on 0.0.10, 0.0.13's checks).
 DragonPWR is read since 0.0.14, tested against a pretend device and Daniel's simulator; his run on a
-real DragonPWR is still to come. **Next:** Daniel's 0.0.16, the DragonPWR USB switch with its control
+real DragonPWR is still to come. 0.0.17 (written 2026-11-29, not committed) says plainly when a
+V2 has High Security on (section 10). **Next:** Daniel's 0.0.16, the DragonPWR USB switch with its control
 token (he writes it, Mauricio reviews). **Before 0.1.0, the first release (section 11):** the USB
 switch seen refused while printing, pruning by days seen on the U1, DragonPWR read on real hardware,
 and BIQU told that the plugin supports the community firmware (the email goes out before the release,
@@ -493,8 +494,22 @@ Still to run, read-only unless said:
 - The V2 on mains with nothing on its output: which button was pressed besides A-1 and C-1 on
   2026-11-26 (`sw_power` stayed 1 in every push), and whether a press is pushed at once or at the
   next push (note the press times).
-- Whether High Security on closes `/ws` and `/device-info` to a client with no login (changes a
-  setting: his call).
+- ~~Whether High Security on closes `/ws` and `/device-info` to a client with no login.~~
+  **Measured 2026-11-29 (his V2, firmware V1.0.0, API 4, High Security switched on by him,
+  `pwr-probe.py`):** `/device-info` still answers 200 with no login (model, firmware, API version);
+  `/auth/status` answers `enabled: true`, `authenticated: false`, `channel_ready: false`; every data
+  path (`/update_ele_data`, `/get_state`, `/api/v2/info`, `/api/v2/state`, `/`) redirects 302 to
+  `/login`, `/get_power` answers 401; `/ws` still upgrades (101) but sends **nothing in 30 s**: no
+  first message, no pushes. So High Security closes the Wi-Fi password leak to a client with no
+  login. The plugin (0.0.15) still names the V2 and its firmware, then shows "not reachable" and
+  "the connection to the Panda PWR was dropped" with the last readings marked not current (his
+  screenshot): right that it reads nothing, wrong about why. **0.0.17 (written 2026-11-29):** a
+  recognized V2 is asked `/auth/status` before `/ws` (`high_security.py`, `recognition.py`); with
+  `enabled` true and `authenticated` not true the state is `login-required`, the page says High
+  Security is on and how to turn it off, `/ws` is not opened, and it is asked again on the usual
+  retry (at most 15 s apart); any other answer follows as before. Only the two flags are read (the
+  answer also carries a session id). Full support means the V2's login (challenge, salted rounds,
+  `PWRSESSION` cookie), worked out from the device, not published: after 0.1.0, and asked of BIQU.
 - The V2's rating against the U1's peak draw (check 4).
 
 1. Does the V2 speak the documented API? From the Mac (replace the address):
@@ -644,6 +659,28 @@ Agreed with Daniel on 2026-11-27 (Mauricio and Daniel), on DragonPWR:
   DragonPWR. **Daniel owns 0.0.16, the USB switch with the control token; Mauricio reviews it**
   (it was 0.0.15; Daniel gave 0.0.15 to the V2 keepalive change, 2026-11-28).
   His `feat/dragonpwr-native` branch was preparation only, nothing to reconcile.
+
+Made on 2026-11-29 (Mauricio), on the DragonPWR control token for 0.0.16 (asked by Sara, Daniel's
+AI assistant):
+
+- The platform has no secret setting today (types text, number, select, toggle, http-port, address,
+  url; values kept in plain text in `user_vars.json` and served back unmasked by the daemon's
+  `GET /plugins/<id>/config`; values limited to letters, numbers, spaces and `. , - : / _ @`; read in
+  `Bespok3d-desktop` and `daemon` on 2026-11-29). The token is an optional plain `text` setting,
+  `DRAGONPWR_CONTROL_TOKEN`, as material-tags takes its keys; read from `user_vars.json` at use time,
+  never referenced by a template or command, never logged or served, held by a test with a fake
+  token. The README says it is stored unencrypted. No credential mechanism of the plugin's own; a
+  secret setting type is a platform question for Lucio, not a blocker.
+- Tokenless mode is supported: no token means `X-Dragon-Auth: web`. A set token never falls back to
+  `web`; a refusal is reported and nothing is switched. With no token set in the plugin, the page
+  warns without claiming the device has none (an empty setting does not prove the device has no token;
+  Sara's point, 2026-11-29).
+- Token characters (Sara, 2026-11-29, read from DragonPWR): 1 to 64 printable ASCII characters, no
+  space, punctuation such as `+` and `=` allowed. The daemon's setting allowlist accepts only a subset,
+  so the README documents the subset that works; DragonPWR's token contract is not changed. A wider
+  character set is part of the secret setting question for Lucio.
+- Sara builds 0.0.16 on the 0.0.15 baseline (transport and identity already on Daniel's private
+  branch) and sends it through Daniel after validation.
 
 ## 12. History, charts, gauges and an API (story 5, milestone 2b; storage and API written as 0.0.8)
 

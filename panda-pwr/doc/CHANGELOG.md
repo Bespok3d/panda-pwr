@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.0.17
+
+A Panda PWR V2 with High Security switched on now gets a clear message instead of "not reachable".
+With High Security on, the V2 shares nothing without a login: it still says what it is, but sends
+no readings. This version of the plugin cannot log in, so its page now says that High Security is
+on and that turning it off in the Panda PWR's Settings lets the plugin read it. Before, the page
+said the connection was dropped and kept trying, which pointed at the network instead.
+
+The plugin now asks the V2 whether High Security is on before connecting, and does not open the
+connection at all while it is. It asks again at most 15 seconds apart, so turning High Security
+off is picked up without a restart. `/panda-pwr/status` reports this as the state `login-required`.
+
+The version number 0.0.16 belongs to the DragonPWR USB switch, which is being written in parallel.
+
 ## 0.0.15
 
 A Panda PWR V2 with nothing switched on behind it no longer drops out every few minutes. An idle V2

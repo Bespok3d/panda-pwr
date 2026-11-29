@@ -16,7 +16,10 @@ FAKE_WIFI_PASSWORD = "fake-wifi-password-0451"
 FAKE_HOTSPOT_PASSWORD = "fake-hotspot-password-7782"
 FAKE_BROKER_PASSWORD = "fake-broker-password-3310"
 FAKE_SERIAL = "FAKESERIAL0001"
-FAKE_SECRETS = (FAKE_WIFI_PASSWORD, FAKE_HOTSPOT_PASSWORD, FAKE_BROKER_PASSWORD, FAKE_SERIAL)
+FAKE_SESSION_ID = "fake-session-id-5521"
+FAKE_SECRETS = (
+    FAKE_WIFI_PASSWORD, FAKE_HOTSPOT_PASSWORD, FAKE_BROKER_PASSWORD, FAKE_SERIAL, FAKE_SESSION_ID
+)
 
 WEB_PAGE = Answer("200 OK", "text/html", b"<!DOCTYPE html><title>Panda PWR</title>" + b" " * 2000)
 
@@ -64,10 +67,24 @@ V2_DEVICE_INFO = {
 }
 
 
-def pretend_v2(websocket_script: list[tuple[str, object]] | None = None) -> PretendPwr:
+def v2_auth_status(high_security_on: bool) -> dict[str, Any]:
+    """`/auth/status` as measured on 2026-11-29, both ways; with it off the V2 counts you as in."""
+    return {
+        "ok": True, "enabled": high_security_on, "authenticated": not high_security_on,
+        "storage_fault": False, "password_min": 8, "password_max": 64, "language": "en",
+        "session_id": FAKE_SESSION_ID, "channel_ready": not high_security_on,
+    }
+
+
+def pretend_v2(
+    websocket_script: list[tuple[str, object]] | None = None, high_security_on: bool = False
+) -> PretendPwr:
     script = websocket_script or [("text", v2_first_message()), ("text", v2_push(230.5, 120.4))]
     return PretendPwr(
-        answers={"/device-info": as_json(V2_DEVICE_INFO)},
+        answers={
+            "/device-info": as_json(V2_DEVICE_INFO),
+            "/auth/status": as_json(v2_auth_status(high_security_on)),
+        },
         fallback=REDIRECT_HOME,
         websocket_script=script,
         v2_pwr_info=v2_pwr_info(230.5, 120.4),
