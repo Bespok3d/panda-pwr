@@ -11,7 +11,8 @@ reachable" about 25 s later and its last values are shown as not current). Miles
 passed on his V2. A stock V1 passed with Daniel (the USB switches on 0.0.10, 0.0.13's checks).
 DragonPWR is read since 0.0.14, tested against a pretend device and Daniel's simulator; his run on a
 real DragonPWR is still to come. 0.0.17 says plainly when a V2 has High Security on, and 0.0.19
-logs in to one behind an experimental setting (section 10); both passed on his U1 on 2026-11-30.
+logs in to one behind an experimental setting (section 10); both passed on his U1 on 2026-11-30,
+and the login ships in 0.1.0 with its setting off by default (Mauricio, 2026-11-30).
 **Next:** Daniel's 0.0.16, the DragonPWR USB switch with its control
 token (he writes it, Mauricio reviews). **Before 0.1.0, the first release (section 11):** DragonPWR
 read on real hardware (the USB switch refused while printing and pruning by days were both seen on the
@@ -522,7 +523,7 @@ Still to run, read-only unless said:
   credential is kept (a setting, or the plugin's own page, his idea) is not decided.
   **Decided 2026-11-30 (Mauricio): the plugin's own page.** **0.0.19 (written 2026-11-30):** a toggle
   `V2_HIGH_SECURITY_LOGIN`, off by default (an experiment, to hide or remove before 0.1.0 if not
-  ready); with it on, the page shows a form (`POST /v2-login`, `POST /v2-login/forget`, both behind
+  ready; **decided 2026-11-30 (Mauricio): it ships in 0.1.0 as it is, the toggle off by default**); with it on, the page shows a form (`POST /v2-login`, `POST /v2-login/forget`, both behind
   Moonraker's auth in nginx). The password is tried on the V2 once and never kept: the verifier,
   salt and rounds go to `$BESPOK3D_PLUGINS/panda-pwr/v2-login.json` (mode 600; the plugin's own
   directory, which an update keeps and an uninstall removes, read in the daemon's extraction and
@@ -687,7 +688,8 @@ Made on 2026-11-27 (Mauricio), on what the versions mean:
   (milestone 1), the USB switches (2) and the history (2b) on the V2, a stock V1 and a V1 on
   DragonPWR. Before it (the USB switch refused while printing and history pruning by days were both
   seen on the U1 on 2026-11-30): DragonPWR read (after Daniel's live run), and BIQU told that the plugin supports the
-  community firmware (section 10).
+  community firmware (section 10). The V2 High Security login ships in it, its toggle off by default
+  (Mauricio, 2026-11-30).
 - **0.2.0 is the safe power-off** (milestone 3, section 5), in the `experiment` channel, off by
   default. It waits on a host shutdown in the daemon and the U1's jinni (5.1) and needs many cuts on
   hardware, so it is kept out of 0.1.0 and cannot hold it back.
