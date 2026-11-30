@@ -675,8 +675,9 @@ armed and cancelled with nothing plugged into the main output.
 V2 check of 0.0.20):** saving any of the plugin's settings in the B3 app failed with
 `daemon 400: Variable 'DRAGONPWR_CONTROL_TOKEN' allows only letters, numbers, spaces, and
 . , - : / _ @. Got: ''`. The app sends every field, and the daemon on the printer refuses an
-empty text value; the daemon's source accepts one since (0.15.0-pre), but the plugin declares
-`min_daemon_version` 0.14.0. `web` is what the plugin already sends when no token is set, so the
+empty text value. **Daemon 0.15.0 accepts one** (released 2026-11-30; on his U1 the field emptied
+and saved, and the page kept reading), but the plugin declares `min_daemon_version` 0.14.0, so the
+default stays. `web` is what the plugin already sends when no token is set, so the
 default changes nothing on the device; the page treats `web` and empty alike as no token. A test
 holds that no optional text setting defaults to empty. With `web` typed in, the V2 check passed:
 readings, USB-A and USB-C from Fluidd, the High Security login, switching while logged in, Forget,

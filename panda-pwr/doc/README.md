@@ -53,8 +53,8 @@ With no control token set on your DragonPWR, anyone on your network who can reac
 can switch its USB port. Setting a control token on the DragonPWR and entering the same
 token in **DragonPWR control token** in the plugin's Config tab restricts USB control to
 clients that provide the token. The setting starts as `web`, which means no token: keep it
-that way if the DragonPWR has no token set, and do not leave it empty, because the Bespok3d app
-then cannot save the plugin's settings. If you do not have a DragonPWR, leave it at `web`. If the
+that way if the DragonPWR has no token set. Do not leave it empty on a printer whose Bespok3d
+daemon is older than 0.15.0: the app then cannot save the plugin's settings. If you do not have a DragonPWR, leave it at `web`. If the
 device refuses a token, the plugin reports an error instead of trying without it.
 Choose 1 to 64 characters from letters, digits and `.,-:/_@` to fit both platforms.
 DragonPWR permits other printable non-space ASCII characters, but Bespok3d does not accept all
