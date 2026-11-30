@@ -2,14 +2,20 @@
 
 ## 0.0.20
 
-Integrates the DragonPWR USB work originally planned for 0.0.18 onto upstream 0.0.19.
-Keeps the experimental V2 High Security login, signed USB commands and stock V1 support.
+You can now switch a DragonPWR V1's USB-A port from Fluidd and Mainsail, with or
+without a control token. If you set a token on the DragonPWR, enter the same token
+in the plugin's Config tab. Without a token, anyone on your network who can reach
+the DragonPWR can switch its USB port.
 
-DragonPWR V1 USB-A can be switched through its native API using the optional control token
-setting. An empty setting selects web mode explicitly; a refused token is never retried.
-The page warns about tokenless operation. DragonPWR USB-C, DragonPWR firmware on V2 hardware,
-and DragonPWR's experimental switching controls remain unsupported.
-The plugin checks device and boot identity around commands and does not replay uncertain commands.
+The plugin checks the device and confirms its new USB state. Refused or uncertain
+commands are never replayed. If a DragonPWR is replaced with recognized stock firmware
+at the same address, the plugin can detect the replacement without a service restart.
+
+DragonPWR USB-C, DragonPWR firmware on V2 hardware, and DragonPWR's experimental
+switching controls remain unsupported. Stock firmware support and the experimental
+V2 High Security login and signed switching remain available.
+
+DragonPWR USB switching was originally planned for 0.0.18.
 
 ## 0.0.19
 

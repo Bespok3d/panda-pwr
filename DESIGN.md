@@ -680,11 +680,33 @@ verification and dispatch. Native polls and commands share a lock, confirmed sta
 boot identity ends the native follower for rediscovery.
 
 The 0.0.20 integration retains upstream 0.0.19 recognition, High Security blocked states,
-login/logout and signed V2 commands. Sticky native detection feeds that recognition flow, while
-readable DragonPWR is routed only to the shared-lock native follower, never the generic reader.
-Identityless devices remain readable but cannot switch. The original candidate 2228bd9 passed
-software and Part A/B01 hardware acceptance; that evidence does not qualify this integrated
-candidate. Integrated hardware acceptance and the separate independent review remain pending.
+login/logout and signed V2 commands. Readable DragonPWR uses the shared-lock native follower,
+never the generic reader. Identityless devices remain readable but cannot switch.
+
+Native recognition is retained across ambiguous replies, authentication refusals and network
+failures. A native endpoint returning HTTP 302 or 404 permits read-only investigation of a
+replacement. A second native probe must agree that the native endpoint is absent before a stock
+replacement is accepted. Contradictory replies veto the replacement. The remembered native
+address is cleared only after another supported family identifies itself.
+
+Generation transitions and USB dispatch share a command lock, separate from the native
+polling lock. Native commands acquire the command lock before the polling lock. Native polling
+alone acquires only the polling lock, so firmware recognition can proceed while polling is
+blocked. A new follower starts without a reading from its predecessor. Commands require a
+current reading from the recognized family, and confirmation is checked against the dispatch
+generation. Stock and V2 reading callbacks do not acquire the command lock.
+Login, Forget and follower transitions can wait behind an in-flight USB command, bounded
+by the device request timeouts and the command confirmation timeout.
+
+The original native implementation passed software, read-only and web-mode USB hardware checks
+on 2026-11-29. The integrated 0.0.20 implementation subsequently passed independent software
+review with nonblocking recommendations and hardware checks on 2026-11-30: metering,
+eight physically witnessed USB transitions, two expected authentication refusals, automatic
+reboot recovery, token retention and restoration of web mode after token revocation.
+The transient stale/unreachable page during reboot was not captured and remains deferred.
+
+The replacement-recognition change is a maintainer review follow-up, not part of the earlier
+physical acceptance campaign. Integrated V2 regression remains for Mauricio's acceptance.
 
 ## 11. Decisions
 

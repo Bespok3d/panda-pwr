@@ -19,7 +19,7 @@ be unreachable, with the reason.
 | --- | --- |
 | V2 | Live readings; USB-A and USB-C as switches |
 | V1 on BIQU's own firmware | Live readings; its USB port as a switch (tested against a pretend device so far) |
-| V1 on the community firmware (DragonPWR) | Live readings, read through its own API; USB-A switching through the native API (0.0.20 integration hardware acceptance pending) |
+| V1 on the community firmware (DragonPWR) | Live readings, read through its own API; USB-A switching with an optional DragonPWR control token |
 
 The plugin finds out which one you have by itself. The energy figure of a V1 is shown in kWh, which
 is still to be confirmed on a real V1. DragonPWR can leave out a value it did not measure (it counts
@@ -47,15 +47,14 @@ its only USB port and `panda_pwr_usb_c` always shows an error: the V1 has no sec
 can switch them through Moonraker, for example
 `{action_call_remote_method("set_device_power", device="panda_pwr_usb_a", state="on")}`.
 
-The native USB implementation was qualified on the original 0.0.16 candidate. Version 0.0.20
-combines it with upstream 0.0.19, including experimental V2 High Security login and signed
-commands. That earlier hardware evidence does not qualify this integrated version.
-
 ### DragonPWR control token
 
-For DragonPWR V1, USB-A uses the native USB command. Enter its existing control token in
-**DragonPWR control token** in the plugin's Config tab. Leave it empty only for the device's
-unconfigured-token mode. An authorization refusal never causes a retry with web mode.
+With no control token set on your DragonPWR, anyone on your network who can reach it
+can switch its USB port. Setting a control token on the DragonPWR and entering the same
+token in **DragonPWR control token** in the plugin's Config tab restricts USB control to
+clients that provide the token. Leave the plugin setting empty only if the DragonPWR
+has no token set. If the device refuses a token, the plugin reports an error instead
+of trying without it.
 Choose 1 to 64 characters from letters, digits and `.,-:/_@` to fit both platforms.
 DragonPWR permits other printable non-space ASCII characters, but Bespok3d does not accept all
 of them. The plugin never creates or changes a device token.
@@ -64,8 +63,9 @@ The token is stored unencrypted in the printer's plugin `user_vars.json`, readab
 and is returned unmasked by the platform's config API and shown in its Config tab. The plugin
 does not expose it through its own routes, metrics or logs. The device protocol uses plain HTTP
 on the LAN. Use a trusted network, reserve the device address, and update the token setting
-when changing controllers. If replacing a recognized DragonPWR with stock firmware at the same
-address, restart the plugin service so it detects the replacement. Web mode is CSRF protection, not LAN authentication.
+when changing controllers. If you replace DragonPWR with stock firmware at the same
+address, the plugin recognizes the replacement automatically when it can identify it.
+A missing or refused native response alone does not authorize stock switching.
 
 Only USB-A is supported on DragonPWR V1. DragonPWR firmware on V2 hardware and DragonPWR's
 experimental switching controls are not supported.
@@ -120,7 +120,8 @@ afterwards. If anything about that is in doubt, the printer stays on.
 ## Good to know
 
 - Out of the box the Panda PWR's own web interface has no password: anything on your network can
-  switch it. The V1 has no way to add one; the V2 has a "High Security" switch in its Settings. Keep
+  switch it. BIQU's stock V1 firmware has no way to add one; DragonPWR supports a control token
+  for USB switching, and the V2 has a "High Security" switch in its Settings. Keep
   it on a network you trust.
 - With High Security off, a V2 sends your Wi-Fi password to anything on your network that connects
   to it. This plugin keeps only the readings and the firmware version from that message and drops

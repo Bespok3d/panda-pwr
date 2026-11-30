@@ -50,6 +50,8 @@ class PwrMonitor:
         self._on_reading = on_reading
         self.timing = timing or ReaderTiming()
         self.store = SnapshotStore()
+        self.usb_command_lock = threading.RLock()
+        # Deliberately non-reentrant: each native operation acquires it once.
         self.native_usb_lock = threading.Lock()
         self.follow_generation = 0
         self._native_follow = NativeFollowState()
@@ -84,8 +86,9 @@ class PwrMonitor:
 
     def follow_again(self, sentence: str) -> None:
         """Drop the current connection and start over now, saying why on the page meanwhile."""
-        self._update(state=ConnectionState.CONNECTING, reading=None, problem=sentence)
-        self._follow_again.set()
+        with self.usb_command_lock:
+            self._update(state=ConnectionState.CONNECTING, reading=None, problem=sentence)
+            self._follow_again.set()
 
     def run(self) -> None:
         failures_in_a_row = 0
@@ -93,7 +96,8 @@ class PwrMonitor:
             setting = read_address_setting(self._settings_path)
             if setting.address is None:
                 state = not_set_up_state(setting.problem)
-                self._replace(MonitorSnapshot(state, problem=setting.problem))
+                with self.usb_command_lock:
+                    self._replace(MonitorSnapshot(state, problem=setting.problem))
                 self._follow_again.wait(SETTING_RECHECK_SECONDS)
                 continue
             got_readings = self._follow(setting.address)
@@ -104,31 +108,41 @@ class PwrMonitor:
 
     def _follow(self, address: PwrAddress) -> bool:
         """True when at least one reading arrived before following ended."""
-        self.follow_generation += 1
-        self._following, self._readings_this_time = address, 0
-        if self.snapshot().address != address.for_display():
-            self._replace(MonitorSnapshot(ConnectionState.CONNECTING, address.for_display()))
+        with self.usb_command_lock:
+            self.follow_generation += 1
+            self._following, self._readings_this_time = address, 0
+            if self.snapshot().address != address.for_display():
+                self._replace(MonitorSnapshot(ConnectionState.CONNECTING, address.for_display()))
+            else:
+                self._update(state=ConnectionState.CONNECTING, reading=None)
         try:
             self._recognize_and_follow(address)
         except FOLLOWING_FAILURES as failure:
             sentence = failure_sentence(address, failure)
-            self._update(state=ConnectionState.UNREACHABLE, problem=sentence)
+            with self.usb_command_lock:
+                self._update(state=ConnectionState.UNREACHABLE, problem=sentence)
             _log.info("following the Panda PWR ended: %s", sentence)
         return self._readings_this_time > 0
 
     def _recognize_and_follow(self, address: PwrAddress) -> None:
         recognition = recognize(address, self.login_files, self._native_follow.detect)
         firmware = recognition.firmware
+        with self.usb_command_lock:
+            self._publish_recognition(recognition)
         if (firmware is not None and firmware.family == FirmwareFamily.COMMUNITY_V1
                 and firmware.has_readings()):
-            self._update(firmware=firmware, state=ConnectionState.CONNECTING, reading=None)
             self._native_follow.follow(address, firmware, self, self.timing)
             return
-        if recognition.follower is None:
-            self._show_not_followed(recognition)
+        if recognition.follower is not None:
+            recognition.follower(address, self, self.timing)
+
+    def _publish_recognition(self, recognition: Recognition) -> None:
+        firmware = recognition.firmware
+        if (firmware is not None and firmware.family == FirmwareFamily.COMMUNITY_V1
+                and firmware.has_readings()) or recognition.follower is not None:
+            self._update(firmware=firmware, state=ConnectionState.CONNECTING, reading=None)
             return
-        self._update(firmware=recognition.firmware)
-        recognition.follower(address, self, self.timing)
+        self._show_not_followed(recognition)
 
     def _show_not_followed(self, recognition: Recognition) -> None:
         state = recognition.blocked_state or ConnectionState.NOT_RECOGNIZED

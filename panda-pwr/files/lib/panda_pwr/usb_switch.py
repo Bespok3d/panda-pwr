@@ -16,6 +16,7 @@ from panda_pwr.device_http import DeviceUnreachableError, get_json_object, post_
 from panda_pwr.firmware import FirmwareFamily
 from panda_pwr.freshness import reading_is_current
 from panda_pwr.monitor import PwrMonitor
+from panda_pwr.monitor_state import ConnectionState
 from panda_pwr.native_usb_session import NativeUsbRefusalError, switch_native_usb
 from panda_pwr.protocols import STOCK_V1_READINGS_PATH, stock_v1_reading_from
 from panda_pwr.readings import PowerReading
@@ -77,7 +78,21 @@ def usb_port_state(monitor: PwrMonitor, port: UsbPortName) -> bool:
 
 
 def switch_usb_port(monitor: PwrMonitor, port: UsbPortName, switched_on: bool) -> bool:
+    with monitor.usb_command_lock:
+        return dispatch_usb(monitor, port, switched_on)
+
+
+def dispatch_usb(monitor: PwrMonitor, port: UsbPortName, switched_on: bool) -> bool:
     family, label = label_on_this_device(monitor, port)
+    snapshot = monitor.snapshot()
+    if (
+        snapshot.state != ConnectionState.READING
+        or not reading_is_current(snapshot, time.monotonic())
+        or monitor.should_stop_following()
+    ):
+        raise UsbSwitchRefusedError(
+            "no current reading from the Panda PWR", HTTPStatus.SERVICE_UNAVAILABLE
+        )
     if family == FirmwareFamily.COMMUNITY_V1:
         try:
             return switch_native_usb(monitor, switched_on)
@@ -91,6 +106,8 @@ def switch_usb_port(monitor: PwrMonitor, port: UsbPortName, switched_on: bool) -
         raise UsbSwitchRefusedError(
             "this firmware has no enabled USB command", HTTPStatus.SERVICE_UNAVAILABLE
         )
+    generation = monitor.follow_generation
+    address = monitor.following_address()
     sent_at = time.monotonic()
     try:
         send(monitor, port, switched_on)
@@ -103,6 +120,18 @@ def switch_usb_port(monitor: PwrMonitor, port: UsbPortName, switched_on: bool) -
         and port_state_in(reading, label) == switched_on,
         monitor.timing.switch_confirm_seconds,
     )
+    current = monitor.snapshot()
+    if (
+        monitor.follow_generation != generation
+        or monitor.following_address() != address
+        or current.firmware is None
+        or current.firmware.family != family
+        or current.state != ConnectionState.READING
+        or monitor.should_stop_following()
+    ):
+        raise UsbSwitchRefusedError(
+            "Panda PWR target changed", HTTPStatus.SERVICE_UNAVAILABLE
+        )
     if confirmed is None:
         raise UsbSwitchRefusedError(
             "the Panda PWR did not confirm the switch", HTTPStatus.GATEWAY_TIMEOUT

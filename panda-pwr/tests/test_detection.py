@@ -18,8 +18,9 @@ from fake_devices import (
 )
 from panda_pwr.device_http import DeviceUnreachableError, why_unreachable
 from panda_pwr.firmware import DetectedFirmware, FirmwareFamily, detect_firmware
+from panda_pwr.native_follow import NativeFollowState
 from panda_pwr.settings import PwrAddress
-from pretend_pwr import PretendPwr, running
+from pretend_pwr import Answer, PretendPwr, running
 
 
 def detected_at(device: PretendPwr) -> DetectedFirmware | None:
@@ -79,3 +80,79 @@ def test_a_device_gone_from_the_network_is_said_in_words() -> None:
     )
     assert sentence.startswith("192.0.2.10 is not on the network right now")
     assert "OSError" not in sentence
+
+
+@pytest.mark.parametrize("family", [FirmwareFamily.STOCK_V1, FirmwareFamily.V2])
+def test_remembered_native_address_recognizes_replacement(family: FirmwareFamily) -> None:
+    native = NativeFollowState()
+    replacement = pretend_stock_v1() if family == FirmwareFamily.STOCK_V1 else pretend_v2()
+    with running(pretend_community_v1()) as device:
+        address = PwrAddress("127.0.0.1", device.port)
+        original = native.detect(address)
+        assert original is not None and original.family == FirmwareFamily.COMMUNITY_V1
+        device.answers = replacement.answers
+        device.fallback = replacement.fallback
+        found = native.detect(address)
+        assert found is not None and found.family == family
+        assert native.address is None
+    assert not device.posted
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        Answer("401 Unauthorized"),
+        Answer("403 Forbidden"),
+        Answer("500 Internal Server Error"),
+        Answer(body=b"not json"),
+        as_json({"product": "dragonpwr"}),
+    ],
+)
+def test_ambiguous_native_probe_does_not_select_stock(reply: Answer) -> None:
+    native = NativeFollowState()
+    with running(pretend_community_v1()) as device:
+        address = PwrAddress("127.0.0.1", device.port)
+        original = native.detect(address)
+        assert original is not None
+        native_info = device.answers["/api/v2/info"]
+        device.answers.update(pretend_stock_v1().answers)
+        device.answers["/api/v2/info"] = reply
+        before = len(device.request_lines)
+        found = native.detect(address)
+        assert found is None or found.family == FirmwareFamily.COMMUNITY_V1
+        assert native.address == address
+        assert not any("/get_state" in line for line in device.request_lines[before:])
+        device.answers["/api/v2/info"] = native_info
+        assert native.detect(address) == original
+    assert not device.posted
+
+
+@pytest.mark.parametrize("initial", ["302 Found", "404 Not Found"])
+@pytest.mark.parametrize(
+    "later",
+    [
+        Answer("401 Unauthorized"),
+        Answer("403 Forbidden"),
+        Answer("500 Internal Server Error"),
+        Answer(body=b"not json"),
+    ],
+)
+def test_conflicting_native_probes_veto_replacement(initial: str, later: Answer) -> None:
+    native = NativeFollowState()
+    with running(pretend_community_v1()) as device:
+        address = PwrAddress("127.0.0.1", device.port)
+        original = native.detect(address)
+        assert original is not None and original.family == FirmwareFamily.COMMUNITY_V1
+        device.answers.update(pretend_stock_v1().answers)
+        replies = iter([Answer(initial), later])
+
+        def answer_probe(
+            controller: PretendPwr, method: str, path: str,
+            headers: dict[str, str], body: bytes,
+        ) -> Answer | None:
+            return next(replies) if path == "/api/v2/info" else None
+
+        device.on_request = answer_probe
+        assert native.detect(address) is None
+        assert native.address == address
+    assert not device.posted

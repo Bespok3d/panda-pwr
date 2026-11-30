@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: Copyright (C) 2026 Mauker and the Bespok3d contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The dormant native USB command transport, without a real device."""
+"""The native USB command transport, without a real device."""
 
 from __future__ import annotations
 

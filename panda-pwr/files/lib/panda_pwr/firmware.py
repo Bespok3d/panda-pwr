@@ -21,7 +21,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from enum import Enum
 
-from panda_pwr.device_http import get_json_object
+from panda_pwr.device_http import get_json_object, get_json_response
 from panda_pwr.dragonpwr import DRAGONPWR_INFO_PATH, DragonPwrIdentity, dragonpwr_identity_in
 from panda_pwr.protocols import printable_version
 from panda_pwr.settings import PwrAddress
@@ -70,11 +70,16 @@ def v2_at(address: PwrAddress) -> DetectedFirmware | None:
 
 
 def community_v1_at(address: PwrAddress) -> DetectedFirmware | None:
-    info = get_json_object(address, DRAGONPWR_INFO_PATH)
+    _, firmware = probe_community_v1(address)
+    return firmware
+
+
+def probe_community_v1(address: PwrAddress) -> tuple[int, DetectedFirmware | None]:
+    status, info = get_json_response(address, DRAGONPWR_INFO_PATH)
     identity = None if info is None else dragonpwr_identity_in(info)
     if identity is None:
-        return None
-    return DetectedFirmware(
+        return status, None
+    return status, DetectedFirmware(
         FirmwareFamily.COMMUNITY_V1, identity.version, identity.readable, identity
     )
 

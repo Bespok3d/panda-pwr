@@ -21,6 +21,7 @@ from panda_pwr.dragonpwr_usb import NativeUsbCommandError, post_usb1
 from panda_pwr.firmware import FirmwareFamily
 from panda_pwr.freshness import reading_is_current
 from panda_pwr.monitor import PwrMonitor
+from panda_pwr.monitor_state import ConnectionState
 from panda_pwr.settings import PwrAddress, control_header_for_token
 
 
@@ -46,7 +47,11 @@ def current_target(monitor: PwrMonitor) -> NativeTarget:
     identity = firmware.native_identity
     if identity is None or not identity.can_switch_usb():
         raise NativeUsbRefusalError("DragonPWR USB capability or identity is unavailable")
-    if not reading_is_current(snapshot, time.monotonic()) or monitor.should_stop_following():
+    if (
+        snapshot.state != ConnectionState.READING
+        or not reading_is_current(snapshot, time.monotonic())
+        or monitor.should_stop_following()
+    ):
         raise NativeUsbRefusalError("no current DragonPWR state")
     if snapshot.address != address.for_display():
         raise NativeUsbRefusalError("DragonPWR target changed")
@@ -84,16 +89,18 @@ def confirm_command(
     require_same_target(monitor, target, token)
     outputs = reply.get("outputs")
     reading = dragonpwr_reading_from(confirmed, time.monotonic())
-    if not isinstance(outputs, dict) or outputs.get("usb1") is not switched_on:
+    reply_usb = outputs.get("usb1") if isinstance(outputs, dict) else None
+    if not isinstance(reply_usb, bool) or reply_usb != switched_on:
         raise NativeUsbRefusalError("DragonPWR did not confirm the switch")
-    if reading is None or confirmed["outputs"]["usb1"] is not switched_on:
+    confirmed_usb = confirmed["outputs"]["usb1"]
+    if reading is None or not isinstance(confirmed_usb, bool) or confirmed_usb != switched_on:
         raise NativeUsbRefusalError("DragonPWR did not confirm the switch")
     monitor.take_reading(reading)
     return switched_on
 
 
 def switch_native_usb(monitor: PwrMonitor, switched_on: bool) -> bool:
-    with monitor.native_usb_lock:
+    with monitor.usb_command_lock, monitor.native_usb_lock:
         target = current_target(monitor)
         token = monitor.native_control_token(target.address)
         if token is None:

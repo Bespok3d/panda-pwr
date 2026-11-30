@@ -5,11 +5,19 @@
 from __future__ import annotations
 
 import time
+from http import HTTPStatus
 from typing import TYPE_CHECKING
 
 from panda_pwr.device_http import get_json_object
 from panda_pwr.dragonpwr import DRAGONPWR_STATE_PATH, dragonpwr_reading_from
-from panda_pwr.firmware import DetectedFirmware, FirmwareFamily, community_v1_at, detect_firmware
+from panda_pwr.firmware import (
+    DetectedFirmware,
+    FirmwareFamily,
+    detect_firmware,
+    probe_community_v1,
+    stock_v1_at,
+    v2_at,
+)
 from panda_pwr.readers import ReaderTiming, UnexpectedAnswerError
 from panda_pwr.settings import PwrAddress
 
@@ -24,10 +32,29 @@ class NativeFollowState:
     def detect(self, address: PwrAddress) -> DetectedFirmware | None:
         if self.address != address:
             self.address = None
-        firmware = community_v1_at(address) if self.address == address else detect_firmware(address)
-        if firmware is not None and firmware.family == FirmwareFamily.COMMUNITY_V1:
-            self.address = address
+        firmware = (
+            self.detect_remembered(address)
+            if self.address == address
+            else detect_firmware(address)
+        )
+        if firmware is not None:
+            self.address = (
+                address if firmware.family == FirmwareFamily.COMMUNITY_V1 else None
+            )
         return firmware
+
+    def detect_remembered(self, address: PwrAddress) -> DetectedFirmware | None:
+        status, firmware = probe_community_v1(address)
+        if firmware is not None:
+            return firmware
+        # Refused, malformed or unavailable native replies do not establish a replacement.
+        if status not in (HTTPStatus.FOUND, HTTPStatus.NOT_FOUND):
+            return None
+        replacement = v2_at(address) or stock_v1_at(address)
+        status, firmware = probe_community_v1(address)
+        if firmware is not None:
+            return firmware
+        return replacement if status in (HTTPStatus.FOUND, HTTPStatus.NOT_FOUND) else None
 
     def follow(
         self, address: PwrAddress, firmware: DetectedFirmware,
