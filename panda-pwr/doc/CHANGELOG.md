@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.0.20
+
+Integrates the DragonPWR USB work originally planned for 0.0.18 onto upstream 0.0.19.
+Keeps the experimental V2 High Security login, signed USB commands and stock V1 support.
+
+DragonPWR V1 USB-A can be switched through its native API using the optional control token
+setting. An empty setting selects web mode explicitly; a refused token is never retried.
+The page warns about tokenless operation. DragonPWR USB-C, DragonPWR firmware on V2 hardware,
+and DragonPWR's experimental switching controls remain unsupported.
+The plugin checks device and boot identity around commands and does not replay uncertain commands.
+
 ## 0.0.19
 
 The plugin can now read a Panda PWR V2 with High Security switched on. This is an experiment, off

@@ -8,12 +8,16 @@ of ours: nothing the V2's first message carried besides its readings can reach i
 
 from __future__ import annotations
 
-from typing import Any
+import time
+from typing import TYPE_CHECKING, Any
 
 from panda_pwr.firmware import DetectedFirmware
 from panda_pwr.freshness import reading_is_current, stale_after_seconds
 from panda_pwr.monitor_state import ConnectionState, MonitorSnapshot
 from panda_pwr.readings import PowerReading
+
+if TYPE_CHECKING:
+    from panda_pwr.monitor import PwrMonitor
 
 STATE_SUMMARIES = {
     ConnectionState.NOT_SET_UP: (
@@ -100,3 +104,15 @@ def reading_document(
         "stale_after_seconds": stale_after,
         "stale": age_seconds > stale_after,
     }
+
+
+def monitor_status_document(monitor: PwrMonitor) -> dict[str, Any]:
+    snapshot = monitor.snapshot()
+    status = status_document(snapshot, time.monotonic())
+    firmware = snapshot.firmware
+    address = monitor.following_address()
+    if firmware is not None and firmware.native_identity is not None and address is not None:
+        token = monitor.native_control_token(address)
+        status["native_web_mode"] = token == ""
+        status["native_token_invalid"] = token is None
+    return status

@@ -16,6 +16,7 @@ from panda_pwr.device_http import DeviceUnreachableError, get_json_object, post_
 from panda_pwr.firmware import FirmwareFamily
 from panda_pwr.freshness import reading_is_current
 from panda_pwr.monitor import PwrMonitor
+from panda_pwr.native_usb_session import NativeUsbRefusalError, switch_native_usb
 from panda_pwr.protocols import STOCK_V1_READINGS_PATH, stock_v1_reading_from
 from panda_pwr.readings import PowerReading
 from panda_pwr.usb_ports import (
@@ -50,6 +51,13 @@ def label_on_this_device(monitor: PwrMonitor, port: UsbPortName) -> tuple[Firmwa
         raise UsbSwitchRefusedError(
             "this plugin cannot switch this firmware's USB port yet", HTTPStatus.SERVICE_UNAVAILABLE
         )
+    if firmware.family == FirmwareFamily.COMMUNITY_V1:
+        identity = firmware.native_identity
+        if identity is None or not identity.can_switch_usb():
+            raise UsbSwitchRefusedError(
+                "DragonPWR USB capability or identity is unavailable",
+                HTTPStatus.SERVICE_UNAVAILABLE,
+            )
     label = reading_label(firmware.family, port)
     if label is None:
         raise UsbSwitchRefusedError(f"this Panda PWR has no {port.value} port", HTTPStatus.CONFLICT)
@@ -70,7 +78,19 @@ def usb_port_state(monitor: PwrMonitor, port: UsbPortName) -> bool:
 
 def switch_usb_port(monitor: PwrMonitor, port: UsbPortName, switched_on: bool) -> bool:
     family, label = label_on_this_device(monitor, port)
-    send = send_to_v2 if family == FirmwareFamily.V2 else send_to_stock_v1
+    if family == FirmwareFamily.COMMUNITY_V1:
+        try:
+            return switch_native_usb(monitor, switched_on)
+        except NativeUsbRefusalError as refusal:
+            raise UsbSwitchRefusedError(str(refusal), refusal.status) from None
+    send = {
+        FirmwareFamily.V2: send_to_v2,
+        FirmwareFamily.STOCK_V1: send_to_stock_v1,
+    }.get(family)
+    if send is None:
+        raise UsbSwitchRefusedError(
+            "this firmware has no enabled USB command", HTTPStatus.SERVICE_UNAVAILABLE
+        )
     sent_at = time.monotonic()
     try:
         send(monitor, port, switched_on)

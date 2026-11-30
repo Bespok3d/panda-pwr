@@ -41,7 +41,9 @@ def test_a_stock_v1_is_recognized_and_only_its_version_is_kept() -> None:
 
 def test_the_community_firmware_is_recognized_before_its_placeholders_pass_for_stock() -> None:
     found = detected_at(pretend_community_v1())
-    assert found == DetectedFirmware(FirmwareFamily.COMMUNITY_V1, "0.0.1-synthetic")
+    assert found is not None and found.family == FirmwareFamily.COMMUNITY_V1
+    assert found.version == "0.0.1-synthetic"
+    assert found.native_identity is not None and found.native_identity.can_switch_usb()
     assert found.has_readings()
 
 

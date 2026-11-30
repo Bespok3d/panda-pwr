@@ -1,8 +1,8 @@
 {
   "name": "panda-pwr",
   "title": "Panda PWR",
-  "version": "0.0.19",
-  "description": "Brings the BIQU Panda PWR smart power controller into your printer's web interface.\n\nIts page shows your Panda PWR's live readings: voltage, current, power, the energy used, and whether the printer's power and the USB ports are on. Its USB ports show as switches in Fluidd and Mainsail, locked while a print runs, so a light or a small accessory can follow the printer. The readings are kept for as many days as you choose, one row a minute, shown on its page as charts for the last hour, 6 hours, 24 hours or 7 days, and can be fetched as JSON or scraped by Prometheus, for Grafana and similar tools. It works with the Panda PWR V2, with a V1 on BIQU's own firmware, and with a V1 on the DragonPWR community firmware (read only for now), and finds out by itself which one you have. Enter the Panda PWR's IP address in this plugin's settings.\n\nSwitching the printer off safely after a print comes in a later version.\n\nIt never cuts the power to a running printer. The Panda PWR feeds the printer's own computer, so the plugin has no switch for the printer's power, and the only way it will ever switch the printer off is after a clean shutdown, and only if you turn that on.",
+  "version": "0.0.20",
+  "description": "Brings the BIQU Panda PWR smart power controller into your printer's web interface.\n\nIts page shows your Panda PWR's live readings: voltage, current, power, the energy used, and whether the printer's power and the USB ports are on. Its USB ports show as switches in Fluidd and Mainsail, locked while a print runs, so a light or a small accessory can follow the printer. The readings are kept for as many days as you choose, one row a minute, shown on its page as charts for the last hour, 6 hours, 24 hours or 7 days, and can be fetched as JSON or scraped by Prometheus, for Grafana and similar tools. It works with the Panda PWR V2, with a V1 on BIQU's own firmware, and with a V1 on the DragonPWR community firmware, and finds out by itself which one you have. Enter the Panda PWR's IP address in this plugin's settings.\n\nSwitching the printer off safely after a print comes in a later version.\n\nIt never cuts the power to a running printer. The Panda PWR feeds the printer's own computer, so the plugin has no switch for the printer's power, and the only way it will ever switch the printer off is after a clean shutdown, and only if you turn that on.",
   "tagline": "Your Panda PWR's live readings and USB switches, in your printer's web interface.",
   "category": "system",
   "channel": "experiment",
@@ -24,6 +24,15 @@
       "placeholder": "192.0.2.10",
       "hint": "The Panda PWR's IP address on your network, for example 192.0.2.10. Find it in your router or on the Panda PWR's own page, and reserve it in your router so it does not change. A name ending in .local usually does not work: many printers cannot look those up. Add a port only if you changed it.",
       "required": true,
+      "userEditable": true,
+      "scope": "printer"
+    },
+    {
+      "key": "DRAGONPWR_CONTROL_TOKEN",
+      "label": "DragonPWR control token",
+      "type": "text",
+      "hint": "Optional. Empty uses web mode. Stored in plain text; use only a trusted printer and network.",
+      "required": false,
       "userEditable": true,
       "scope": "printer"
     },
@@ -56,7 +65,7 @@
     "variables": [
       {
         "name": "PANDA_PWR_HOST",
-        "description": "The Panda PWR's IP address on the printer's network. The plugin only reads from it.",
+        "description": "The Panda PWR's IP address on the printer's network. The plugin reads measurements and switches supported USB ports.",
         "required": true
       },
       {
@@ -67,6 +76,11 @@
       {
         "name": "V2_HIGH_SECURITY_LOGIN",
         "description": "Whether the plugin may log in to a Panda PWR V2 with High Security on, with a login entered on its own page.",
+        "required": false
+      },
+      {
+        "name": "DRAGONPWR_CONTROL_TOKEN",
+        "description": "Existing DragonPWR control token, optional; never expanded into files.",
         "required": false
       }
     ]

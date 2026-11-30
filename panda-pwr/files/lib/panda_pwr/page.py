@@ -43,6 +43,7 @@ def render_live_fragment(status: dict[str, Any]) -> str:
             f'<p class="{summary_class(status)}">{escape(status["summary"])}</p>',
             paragraph("problem", status.get("problem")),
             device_paragraph(status),
+            native_token_warning(status),
             readings_section(status.get("reading")),
         )
     )
@@ -134,4 +135,16 @@ def stale_warning(reading: dict[str, Any]) -> str:
         return ""
     return paragraph(
         "problem", f"These readings are {reading['age_seconds']:.0f} seconds old: not current."
+    )
+
+
+def native_token_warning(status: dict[str, Any]) -> str:
+    if status.get("native_token_invalid"):
+        return paragraph("problem", "The DragonPWR control token setting is invalid.")
+    if not status.get("native_web_mode"):
+        return ""
+    return paragraph(
+        "problem",
+        "No DragonPWR control token is set in the plugin. If the device also has no token, "
+        "anyone on the network can switch it. Setting a control token is recommended.",
     )

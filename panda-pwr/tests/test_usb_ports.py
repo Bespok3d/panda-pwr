@@ -44,10 +44,11 @@ def test_a_stock_v1_form_switches_its_usb_port_only() -> None:
     assert set(STOCK_V1_SWITCH_FIELDS.values()) == {"usb"}
 
 
-def test_the_v1_has_no_usb_c_and_the_community_firmware_no_ports_yet() -> None:
-    assert not can_switch(FirmwareFamily.COMMUNITY_V1)
+def test_v1_usb_a_switching_and_port_availability() -> None:
+    assert can_switch(FirmwareFamily.COMMUNITY_V1)
     assert can_switch(FirmwareFamily.STOCK_V1) and can_switch(FirmwareFamily.V2)
     assert reading_label(FirmwareFamily.STOCK_V1, UsbPortName.USB_A) == "USB"
     assert reading_label(FirmwareFamily.STOCK_V1, UsbPortName.USB_C) is None
-    assert reading_label(FirmwareFamily.COMMUNITY_V1, UsbPortName.USB_A) is None
+    assert reading_label(FirmwareFamily.COMMUNITY_V1, UsbPortName.USB_A) == "USB"
+    assert reading_label(FirmwareFamily.COMMUNITY_V1, UsbPortName.USB_C) is None
     assert reading_label(FirmwareFamily.V2, UsbPortName.USB_C) == "USB-C"

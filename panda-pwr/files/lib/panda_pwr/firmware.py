@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from enum import Enum
 
 from panda_pwr.device_http import get_json_object
-from panda_pwr.dragonpwr import DRAGONPWR_INFO_PATH, dragonpwr_identity_in
+from panda_pwr.dragonpwr import DRAGONPWR_INFO_PATH, DragonPwrIdentity, dragonpwr_identity_in
 from panda_pwr.protocols import printable_version
 from panda_pwr.settings import PwrAddress
 
@@ -53,6 +53,7 @@ class DetectedFirmware:
     version: str = ""
     # False for a build of a family this plugin cannot read (DragonPWR on the V2's hardware).
     readable: bool = True
+    native_identity: DragonPwrIdentity | None = None
 
     def name(self) -> str:
         return FAMILY_NAMES[self.family]
@@ -73,7 +74,9 @@ def community_v1_at(address: PwrAddress) -> DetectedFirmware | None:
     identity = None if info is None else dragonpwr_identity_in(info)
     if identity is None:
         return None
-    return DetectedFirmware(FirmwareFamily.COMMUNITY_V1, identity.version, identity.readable)
+    return DetectedFirmware(
+        FirmwareFamily.COMMUNITY_V1, identity.version, identity.readable, identity
+    )
 
 
 def stock_v1_at(address: PwrAddress) -> DetectedFirmware | None:

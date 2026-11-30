@@ -9,7 +9,8 @@ on one). TCP keepalive notices a V2 that is gone (`tcp_keepalive.py`); after a l
 connection is dropped and opened again anyway: the V2 sends a full dump on connect, so that brings
 a fresh reading.
 
-A stock V1 is asked `GET /update_ele_data` at a steady pace, and DragonPWR `GET /api/v2/state`.
+A stock V1 is asked `GET /update_ele_data` at a steady pace.
+Native polling lives in native_follow.py.
 """
 
 from __future__ import annotations
@@ -20,7 +21,6 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Protocol
 
 from panda_pwr.device_http import get_json_object
-from panda_pwr.dragonpwr import DRAGONPWR_STATE_PATH, dragonpwr_reading_from
 from panda_pwr.freshness import V2_STALE_AFTER_SECONDS
 from panda_pwr.protocols import (
     STOCK_V1_READINGS_PATH,
@@ -134,9 +134,4 @@ def poll_for_readings(
 
 def follow_stock_v1(address: PwrAddress, sink: ReadingSink, timing: ReaderTiming) -> None:
     poll = (STOCK_V1_READINGS_PATH, stock_v1_reading_from, timing.stock_v1_poll_seconds)
-    poll_for_readings(address, sink, poll)
-
-
-def follow_dragonpwr(address: PwrAddress, sink: ReadingSink, timing: ReaderTiming) -> None:
-    poll = (DRAGONPWR_STATE_PATH, dragonpwr_reading_from, timing.dragonpwr_poll_seconds)
     poll_for_readings(address, sink, poll)

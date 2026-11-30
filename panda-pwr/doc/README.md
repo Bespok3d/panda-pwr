@@ -7,7 +7,7 @@ power, measures what the printer draws, and has a USB port it can switch on and 
 
 ## What this version does
 
-**Version 0.0.15 shows your Panda PWR's live readings, keeps their history and charts it, and makes
+**Version 0.0.20 shows your Panda PWR's live readings, keeps their history and charts it, and makes
 its USB ports switches in Fluidd and Mainsail.** Its page, reachable from the Bespok3d app
 and at `/panda-pwr/` on your printer, shows the voltage, current, power and energy used, and whether
 the printer's power and the USB ports are on. It refreshes every few seconds. A reading that has
@@ -19,7 +19,7 @@ be unreachable, with the reason.
 | --- | --- |
 | V2 | Live readings; USB-A and USB-C as switches |
 | V1 on BIQU's own firmware | Live readings; its USB port as a switch (tested against a pretend device so far) |
-| V1 on the community firmware (DragonPWR) | Live readings, read through its own API; its USB port not switched yet (tested against Daniel's simulator so far) |
+| V1 on the community firmware (DragonPWR) | Live readings, read through its own API; USB-A switching through the native API (0.0.20 integration hardware acceptance pending) |
 
 The plugin finds out which one you have by itself. The energy figure of a V1 is shown in kWh, which
 is still to be confirmed on a real V1. DragonPWR can leave out a value it did not measure (it counts
@@ -46,6 +46,30 @@ PWR reports the new state; if it does not, the switch shows an error. On a V1, `
 its only USB port and `panda_pwr_usb_c` always shows an error: the V1 has no second port. A macro
 can switch them through Moonraker, for example
 `{action_call_remote_method("set_device_power", device="panda_pwr_usb_a", state="on")}`.
+
+The native USB implementation was qualified on the original 0.0.16 candidate. Version 0.0.20
+combines it with upstream 0.0.19, including experimental V2 High Security login and signed
+commands. That earlier hardware evidence does not qualify this integrated version.
+
+### DragonPWR control token
+
+For DragonPWR V1, USB-A uses the native USB command. Enter its existing control token in
+**DragonPWR control token** in the plugin's Config tab. Leave it empty only for the device's
+unconfigured-token mode. An authorization refusal never causes a retry with web mode.
+Choose 1 to 64 characters from letters, digits and `.,-:/_@` to fit both platforms.
+DragonPWR permits other printable non-space ASCII characters, but Bespok3d does not accept all
+of them. The plugin never creates or changes a device token.
+
+The token is stored unencrypted in the printer's plugin `user_vars.json`, readable by root,
+and is returned unmasked by the platform's config API and shown in its Config tab. The plugin
+does not expose it through its own routes, metrics or logs. The device protocol uses plain HTTP
+on the LAN. Use a trusted network, reserve the device address, and update the token setting
+when changing controllers. If replacing a recognized DragonPWR with stock firmware at the same
+address, restart the plugin service so it detects the replacement. Web mode is CSRF protection, not LAN authentication.
+
+Only USB-A is supported on DragonPWR V1. DragonPWR firmware on V2 hardware and DragonPWR's
+experimental switching controls are not supported.
+Moonraker's existing print lock still applies to its power-device path.
 
 ## The history
 

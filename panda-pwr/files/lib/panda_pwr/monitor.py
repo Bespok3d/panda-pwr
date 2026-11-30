@@ -16,14 +16,20 @@ from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 
+from panda_pwr.firmware import FirmwareFamily
 from panda_pwr.followers import FOLLOWING_FAILURES
 from panda_pwr.monitor_state import ConnectionState, MonitorSnapshot
+from panda_pwr.native_follow import NativeFollowState
 from panda_pwr.problems import failure_sentence, not_set_up_state
 from panda_pwr.readers import ReaderTiming
 from panda_pwr.readings import PowerReading
 from panda_pwr.recognition import Recognition, recognize
 from panda_pwr.retry_timing import SETTING_RECHECK_SECONDS, wait_before_following_again
-from panda_pwr.settings import PwrAddress, read_address_setting
+from panda_pwr.settings import (
+    PwrAddress,
+    configured_control_token,
+    read_address_setting,
+)
 from panda_pwr.snapshot_store import SnapshotStore
 from panda_pwr.v2_login_setting import V2LoginFiles
 from panda_pwr.v2_signed_commands import V2CommandSigner
@@ -44,6 +50,9 @@ class PwrMonitor:
         self._on_reading = on_reading
         self.timing = timing or ReaderTiming()
         self.store = SnapshotStore()
+        self.native_usb_lock = threading.Lock()
+        self.follow_generation = 0
+        self._native_follow = NativeFollowState()
         self._stopping = threading.Event()
         # Set to follow the Panda PWR again at once (a login kept or forgotten on the page).
         self._follow_again = threading.Event()
@@ -57,6 +66,11 @@ class PwrMonitor:
 
     def following_address(self) -> PwrAddress | None:
         return self._following
+
+    def native_control_token(self, address: PwrAddress) -> str | None:
+        if self._following != address or self._stopping.is_set():
+            return None
+        return configured_control_token(self._settings_path, address)
 
     def v2_connection(self) -> WebSocketConnection | None:
         return self._v2_connection
@@ -90,6 +104,7 @@ class PwrMonitor:
 
     def _follow(self, address: PwrAddress) -> bool:
         """True when at least one reading arrived before following ended."""
+        self.follow_generation += 1
         self._following, self._readings_this_time = address, 0
         if self.snapshot().address != address.for_display():
             self._replace(MonitorSnapshot(ConnectionState.CONNECTING, address.for_display()))
@@ -102,7 +117,13 @@ class PwrMonitor:
         return self._readings_this_time > 0
 
     def _recognize_and_follow(self, address: PwrAddress) -> None:
-        recognition = recognize(address, self.login_files)
+        recognition = recognize(address, self.login_files, self._native_follow.detect)
+        firmware = recognition.firmware
+        if (firmware is not None and firmware.family == FirmwareFamily.COMMUNITY_V1
+                and firmware.has_readings()):
+            self._update(firmware=firmware, state=ConnectionState.CONNECTING, reading=None)
+            self._native_follow.follow(address, firmware, self, self.timing)
+            return
         if recognition.follower is None:
             self._show_not_followed(recognition)
             return
