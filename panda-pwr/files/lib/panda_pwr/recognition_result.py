@@ -14,6 +14,7 @@ from panda_pwr.monitor_state import ConnectionState
 @dataclass(frozen=True)
 class Recognition:
     firmware: DetectedFirmware | None
+    # Readable DragonPWR is handed to the monitor's serialized native follower instead.
     follower: Follower | None = None
     # When there is no follower: what the page shows instead, and our sentence for it.
     blocked_state: ConnectionState | None = None

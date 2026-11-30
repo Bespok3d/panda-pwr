@@ -22,6 +22,7 @@ import math
 from dataclasses import dataclass
 from typing import Any
 
+from panda_pwr.native_validation import MAX_IDENTITY_LENGTH, printable_nonspace
 from panda_pwr.protocols import printable_version
 from panda_pwr.readings import PowerReading, UsbPort
 
@@ -48,6 +49,23 @@ NOT_MEASURED = "not measured"
 class DragonPwrIdentity:
     version: str
     readable: bool
+    device_id: str | None = None
+    boot_id: str | None = None
+    usb_switch: bool = False
+
+    def can_switch_usb(self) -> bool:
+        return self.readable and self.usb_switch and bool(self.device_id and self.boot_id)
+
+    def matches_state(self, state: dict[str, Any]) -> bool:
+        return bool(self.device_id and self.boot_id) and (
+            state.get("device_id"), state.get("boot_id")
+        ) == (self.device_id, self.boot_id)
+
+
+def identity_value(value: Any) -> str | None:
+    if isinstance(value, str) and printable_nonspace(value, MAX_IDENTITY_LENGTH):
+        return value
+    return None
 
 
 def dragonpwr_identity_in(info: dict[str, Any]) -> DragonPwrIdentity | None:
@@ -58,6 +76,9 @@ def dragonpwr_identity_in(info: dict[str, Any]) -> DragonPwrIdentity | None:
     return DragonPwrIdentity(
         version=printable_version(info.get("version", "")),
         readable=CAPABILITIES_TO_READ <= advertised,
+        device_id=identity_value(info.get("device_id")),
+        boot_id=identity_value(info.get("boot_id")),
+        usb_switch="usb_switch" in advertised and "experimental_power" not in advertised,
     )
 
 

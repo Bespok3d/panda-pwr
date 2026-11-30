@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import json
 import logging
-import time
 from collections.abc import Callable
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -29,7 +28,7 @@ from panda_pwr.monitor import PwrMonitor
 from panda_pwr.page import render_live_fragment, render_status_page
 from panda_pwr.page_assets import ASSET_ROUTES
 from panda_pwr.service_identity import SERVICE_NAME, SERVICE_VERSION
-from panda_pwr.status import status_document
+from panda_pwr.status import monitor_status_document
 from panda_pwr.usb_routes import USB_GET_ROUTES, USB_POST_ROUTES
 from panda_pwr.v2_login_routes import V2_LOGIN_POST_ROUTES
 from panda_pwr.v2_login_setting import v2_login_summary
@@ -94,7 +93,7 @@ class PandaPwrRequestHandler(BaseHTTPRequestHandler):
         self._respond(status, JSON_CONTENT_TYPE, json.dumps(payload).encode("utf-8"))
 
     def current_status(self) -> dict[str, Any]:
-        status = status_document(self.server.monitor.snapshot(), time.monotonic())
+        status = monitor_status_document(self.server.monitor)
         recorder = self.server.recorder
         if recorder is not None:
             status["history"] = recorder.history_document_summary()

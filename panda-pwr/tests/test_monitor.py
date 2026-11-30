@@ -14,6 +14,7 @@ from pathlib import Path
 import pytest
 from fake_devices import (
     FAKE_SECRETS,
+    as_json,
     pretend_community_v1,
     pretend_stock_v1,
     pretend_v2,
@@ -24,6 +25,8 @@ from panda_pwr.firmware import FirmwareFamily
 from panda_pwr.monitor_state import ConnectionState
 from panda_pwr.page import render_status_page
 from panda_pwr.status import status_document
+from panda_pwr.usb_ports import UsbPortName
+from panda_pwr.usb_switch import UsbSwitchRefusedError, switch_usb_port
 from pretend_frames import TEXT_OPCODE
 from pretend_pwr import running
 
@@ -125,3 +128,23 @@ def test_a_changed_address_is_followed_without_a_restart(tmp_path: Path) -> None
                 and seen.reading is not None,
             )
     assert snapshot.address == f"127.0.0.1:{second.port}"
+
+
+@pytest.mark.parametrize("missing", [("device_id",), ("boot_id",), ("device_id", "boot_id")])
+def test_native_readings_do_not_require_switch_identity(
+    tmp_path: Path, missing: tuple[str, ...]
+) -> None:
+    device = pretend_community_v1()
+    for path in ("/api/v2/info", "/api/v2/state"):
+        document = json.loads(device.answers[path].body)
+        for field in missing:
+            document.pop(field)
+        device.answers[path] = as_json(document)
+    with running(device), monitoring(
+        settings_for(tmp_path, f"127.0.0.1:{device.port}")
+    ) as monitor:
+        snapshot = snapshot_when(monitor, lambda seen: seen.state == ConnectionState.READING)
+        assert snapshot.reading is not None and snapshot.reading.voltage_volts == 118.0
+        with pytest.raises(UsbSwitchRefusedError):
+            switch_usb_port(monitor, UsbPortName.USB_A, True)
+    assert all(line.startswith("GET ") for line in device.request_lines)

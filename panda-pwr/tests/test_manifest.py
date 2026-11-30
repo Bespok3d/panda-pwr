@@ -51,6 +51,7 @@ FORBIDDEN_DEVICE_REQUESTS = {
     "energy count wiped (V1 and V2)": re.compile(r"reset_usage"),
     "V2 main output off": re.compile(r"\bsw_power[\"']?\s*[:=]\s*(0|False|false)\b"),
     "V2 factory reset": re.compile(r"factory_reset"),
+    "native main output": re.compile(r"""["']output["']\s*:\s*["']mains["']"""),
 }
 
 
@@ -137,6 +138,7 @@ def test_the_forbidden_list_catches_each_model_s_way_of_asking() -> None:
         '{"command":"set.factory_reset"}': ["V2 factory reset"],
         '{"pwr_info":{"reset_usage":1}}': ["energy count wiped (V1 and V2)"],
         "power=0&usb=1": ["V1 main output off"],
+        '{"output":"mains","on":true}': ["native main output"],
     }
     for request, expected in caught.items():
         assert forbidden_requests_in(request) == expected, request
@@ -231,3 +233,25 @@ def test_the_history_lives_in_the_plugin_s_declared_data_directory() -> None:
     database = SERVICE_ARGS[SERVICE_ARGS.index("--history-database") + 1]
     assert MANIFEST["install"]["data"] == ["panda-pwr"]
     assert database.startswith("$BESPOK3D/var/lib/panda-pwr/")
+
+
+def test_native_token_is_optional_and_never_expanded() -> None:
+    key = "DRAGONPWR_CONTROL_TOKEN"
+    setting = next(entry for entry in MANIFEST["config"] if entry["key"] == key)
+    assert setting["type"] == "text" and setting["scope"] == "printer"
+    assert setting["required"] is False and setting["userEditable"] is True
+    assert setting["default"] == "web"
+    assert "$" + key not in json.dumps(MANIFEST)
+    assert all("$" + key not in path.read_text(encoding="utf-8", errors="ignore")
+               for path in shipped_files())
+
+
+def test_no_optional_text_setting_defaults_to_empty() -> None:
+    """The daemon a printer runs today refuses an empty text setting when settings are saved
+    ("Variable ... allows only letters, numbers, spaces ... Got: ''", seen on a U1 with 0.0.20), so
+    an optional text setting left empty broke saving any of the plugin's settings."""
+    optional_text = [entry for entry in MANIFEST["config"]
+                     if entry["type"] == "text" and not entry["required"]]
+    assert optional_text, "the DragonPWR token is an optional text setting"
+    for entry in optional_text:
+        assert str(entry.get("default", "")).strip(), entry["key"]

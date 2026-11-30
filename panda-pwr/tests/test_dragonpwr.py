@@ -74,3 +74,21 @@ def test_the_identity_keeps_the_version_and_reads_only_the_v1_build() -> None:
     assert v1_build is not None and v1_build.version == "0.0.1-synthetic" and v1_build.readable
     assert other_build is not None and not other_build.readable
     assert dragonpwr_identity_in({"product": "pandapwr"}) is None
+
+
+def test_native_usb_identity_requires_capability_and_session() -> None:
+    info = dragonpwr_info(DRAGONPWR_V1_CAPABILITIES)
+    identity = dragonpwr_identity_in(info)
+    assert identity is not None and identity.can_switch_usb()
+    state = dragonpwr_state(None)
+    assert identity.matches_state(state)
+    assert not identity.matches_state({**state, "boot_id": "other-boot"})
+    assert not identity.matches_state({**state, "device_id": "other-device"})
+    for changed in (
+        {**info, "device_id": None},
+        {**info, "boot_id": ""},
+        {**info, "capabilities": ["polling", "power_switch"]},
+        {**info, "capabilities": [*DRAGONPWR_V1_CAPABILITIES, "experimental_power"]},
+    ):
+        rejected = dragonpwr_identity_in(changed)
+        assert rejected is not None and not rejected.can_switch_usb()

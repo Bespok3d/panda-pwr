@@ -17,8 +17,15 @@ import json
 import re
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
+
+from panda_pwr.native_validation import MAX_TOKEN_LENGTH, printable_nonspace
 
 HOST_VARIABLE = "PANDA_PWR_HOST"
+TOKEN_VARIABLE = "DRAGONPWR_CONTROL_TOKEN"
+# What DragonPWR takes in its auth header when it has no token. It is also the setting's default:
+# the daemon a printer runs today (0.14) refuses an empty text setting when settings are saved.
+WEB_MODE_TOKEN = "web"
 DEFAULT_HTTP_PORT = 80
 HIGHEST_PORT = 65535
 PLAIN_HTTP_PREFIX = "http://"
@@ -89,3 +96,33 @@ def unusable(typed: str) -> AddressSetting:
             "Bespok3d app, for example 192.0.2.10, with a port only if you changed it."
         )
     )
+
+
+def read_settings_document(settings_path: Path | None) -> dict[str, Any] | None:
+    if settings_path is None:
+        return None
+    try:
+        settings = json.loads(settings_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return settings if isinstance(settings, dict) else None
+
+
+def configured_control_token(settings_path: Path | None, address: PwrAddress) -> str | None:
+    """Read token and target from one document; malformed is not empty."""
+    settings = read_settings_document(settings_path)
+    if settings is None or parse_address(str(settings.get(HOST_VARIABLE) or "")).address != address:
+        return None
+    token = settings.get(TOKEN_VARIABLE, "")
+    if not isinstance(token, str):
+        return None
+    return token if token == "" or printable_nonspace(token, MAX_TOKEN_LENGTH) else None
+
+
+def control_header_for_token(token: str) -> str:
+    return token or WEB_MODE_TOKEN
+
+
+def is_web_mode(token: str | None) -> bool:
+    """No token in use: the setting left empty or at its default."""
+    return token in ("", WEB_MODE_TOKEN)

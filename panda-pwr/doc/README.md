@@ -7,7 +7,7 @@ power, measures what the printer draws, and has a USB port it can switch on and 
 
 ## What this version does
 
-**Version 0.0.15 shows your Panda PWR's live readings, keeps their history and charts it, and makes
+**Version 0.0.21 shows your Panda PWR's live readings, keeps their history and charts it, and makes
 its USB ports switches in Fluidd and Mainsail.** Its page, reachable from the Bespok3d app
 and at `/panda-pwr/` on your printer, shows the voltage, current, power and energy used, and whether
 the printer's power and the USB ports are on. It refreshes every few seconds. A reading that has
@@ -19,7 +19,7 @@ be unreachable, with the reason.
 | --- | --- |
 | V2 | Live readings; USB-A and USB-C as switches |
 | V1 on BIQU's own firmware | Live readings; its USB port as a switch (tested against a pretend device so far) |
-| V1 on the community firmware (DragonPWR) | Live readings, read through its own API; its USB port not switched yet (tested against Daniel's simulator so far) |
+| V1 on the community firmware (DragonPWR) | Live readings, read through its own API; USB-A switching with an optional DragonPWR control token |
 
 The plugin finds out which one you have by itself. The energy figure of a V1 is shown in kWh, which
 is still to be confirmed on a real V1. DragonPWR can leave out a value it did not measure (it counts
@@ -46,6 +46,31 @@ PWR reports the new state; if it does not, the switch shows an error. On a V1, `
 its only USB port and `panda_pwr_usb_c` always shows an error: the V1 has no second port. A macro
 can switch them through Moonraker, for example
 `{action_call_remote_method("set_device_power", device="panda_pwr_usb_a", state="on")}`.
+
+### DragonPWR control token
+
+With no control token set on your DragonPWR, anyone on your network who can reach it
+can switch its USB port. Setting a control token on the DragonPWR and entering the same
+token in **DragonPWR control token** in the plugin's Config tab restricts USB control to
+clients that provide the token. The setting starts as `web`, which means no token: keep it
+that way if the DragonPWR has no token set, and do not leave it empty, because the Bespok3d app
+then cannot save the plugin's settings. If you do not have a DragonPWR, leave it at `web`. If the
+device refuses a token, the plugin reports an error instead of trying without it.
+Choose 1 to 64 characters from letters, digits and `.,-:/_@` to fit both platforms.
+DragonPWR permits other printable non-space ASCII characters, but Bespok3d does not accept all
+of them. The plugin never creates or changes a device token.
+
+The token is stored unencrypted in the printer's plugin `user_vars.json`, readable by root,
+and is returned unmasked by the platform's config API and shown in its Config tab. The plugin
+does not expose it through its own routes, metrics or logs. The device protocol uses plain HTTP
+on the LAN. Use a trusted network, reserve the device address, and update the token setting
+when changing controllers. If you replace DragonPWR with stock firmware at the same
+address, the plugin recognizes the replacement automatically when it can identify it.
+A missing or refused native response alone does not authorize stock switching.
+
+Only USB-A is supported on DragonPWR V1. DragonPWR firmware on V2 hardware and DragonPWR's
+experimental switching controls are not supported.
+Moonraker's existing print lock still applies to its power-device path.
 
 ## The history
 
@@ -96,7 +121,8 @@ afterwards. If anything about that is in doubt, the printer stays on.
 ## Good to know
 
 - Out of the box the Panda PWR's own web interface has no password: anything on your network can
-  switch it. The V1 has no way to add one; the V2 has a "High Security" switch in its Settings. Keep
+  switch it. BIQU's stock V1 firmware has no way to add one; DragonPWR supports a control token
+  for USB switching, and the V2 has a "High Security" switch in its Settings. Keep
   it on a network you trust.
 - With High Security off, a V2 sends your Wi-Fi password to anything on your network that connects
   to it. This plugin keeps only the readings and the firmware version from that message and drops

@@ -13,7 +13,6 @@ from panda_pwr.readers import (
     ReaderTiming,
     ReadingSink,
     UnexpectedAnswerError,
-    follow_dragonpwr,
     follow_stock_v1,
     follow_v2,
 )
@@ -26,7 +25,6 @@ Follower = Callable[[PwrAddress, ReadingSink, ReaderTiming], None]
 FOLLOWERS: dict[FirmwareFamily, Follower] = {
     FirmwareFamily.V2: follow_v2,
     FirmwareFamily.STOCK_V1: follow_stock_v1,
-    FirmwareFamily.COMMUNITY_V1: follow_dragonpwr,
 }
 
 # Their messages are ours, except OSError's.

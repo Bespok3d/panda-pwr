@@ -31,6 +31,7 @@ STOCK_V1_SWITCH_FIELDS = {UsbPortName.USB_A: "usb"}
 READING_LABELS = {
     FirmwareFamily.V2: {UsbPortName.USB_A: "USB-A", UsbPortName.USB_C: "USB-C"},
     FirmwareFamily.STOCK_V1: {UsbPortName.USB_A: "USB"},
+    FirmwareFamily.COMMUNITY_V1: {UsbPortName.USB_A: "USB"},
 }
 
 
@@ -43,7 +44,7 @@ def stock_v1_usb_form(port: UsbPortName, switched_on: bool) -> str:
 
 
 def can_switch(family: FirmwareFamily) -> bool:
-    """DragonPWR's USB switch needs its control token, a later version (DESIGN.md 10)."""
+    """The family has a USB command; native identity is checked separately."""
     return family in READING_LABELS
 
 

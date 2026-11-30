@@ -36,6 +36,13 @@ class DeviceUnreachableError(Exception):
 
 
 def get_json_object(address: PwrAddress, path: str) -> dict[str, Any] | None:
+    _, document = get_json_response(address, path)
+    return document
+
+
+def get_json_response(
+    address: PwrAddress, path: str
+) -> tuple[int, dict[str, Any] | None]:
     connection = http.client.HTTPConnection(
         address.host, address.port, timeout=REQUEST_TIMEOUT_SECONDS
     )
@@ -49,8 +56,8 @@ def get_json_object(address: PwrAddress, path: str) -> dict[str, Any] | None:
     finally:
         connection.close()
     if status != HTTPStatus.OK:
-        return None
-    return json_object_in(body)
+        return status, None
+    return status, json_object_in(body)
 
 
 def post_form(address: PwrAddress, path: str, form: str) -> int:
