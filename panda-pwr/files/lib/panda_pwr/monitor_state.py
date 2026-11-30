@@ -21,6 +21,8 @@ class ConnectionState(Enum):
     NO_READINGS_FOR_THIS_FIRMWARE = "no-readings-for-this-firmware"
     # A V2 with High Security on: recognized, and nothing shared without a login.
     LOGIN_REQUIRED = "login-required"
+    # A V2 that refused the login the plugin keeps: not tried again until a new one is entered.
+    LOGIN_REFUSED = "login-refused"
 
 
 @dataclass(frozen=True)

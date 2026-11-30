@@ -103,9 +103,20 @@ def test_a_command_goes_out_as_one_masked_text_frame() -> None:
     assert device.client_texts == ['{"pwr_info": {"sw_usba": 0}}']
 
 
-def test_a_long_message_is_never_sent() -> None:
+def test_a_message_past_the_cap_is_never_sent() -> None:
     with running(pretend_v2([("text", v2_first_message())])) as device:
         connection = open_to(device)
         with pytest.raises(WebSocketClosedError):
-            connection.send_text("x" * 200)
+            connection.send_text("x" * 5000)
         connection.close()
+
+
+def test_a_message_longer_than_125_bytes_arrives_whole() -> None:
+    # A signed command (0.0.19) is past the one-byte length; 0.0.17 refused anything past 125.
+    command = '{"pwr_info": {"sw_usba": 0}}' + " " * 200
+    with running(pretend_v2([("text", v2_first_message())])) as device:
+        connection = open_to(device)
+        connection.send_text(command)
+        wait_for(lambda: device.client_texts)
+        connection.close()
+    assert device.client_texts == [command]

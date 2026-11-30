@@ -30,6 +30,8 @@ class Answer:
     status: str = "200 OK"
     content_type: str = "application/json"
     body: bytes = b"{}"
+    # Extra header lines, each ending in CRLF (a login's Set-Cookie).
+    headers: str = ""
 
 
 REDIRECT_HOME = Answer("302 Found", "text/html", b"")
@@ -50,6 +52,16 @@ class PretendPwr:
     v2_pwr_info: dict[str, object] | None = None
     # Called for each POST with (path, form body); a stock V1 changes its answers here.
     on_post: Callable[[PretendPwr, str, str], None] | None = None
+    # Called for every request with (method, path, headers, body); an answer replaces the usual one.
+    # A V2 with High Security on answers its login here (pretend_v2_login.py).
+    on_request: Callable[[PretendPwr, str, str, dict[str, str], bytes], Answer | None] | None = None
+    # When set, /ws speaks only to a handshake carrying this cookie; any other is upgraded and
+    # closed, as a V2 with High Security on does (measured 2026-11-30).
+    websocket_cookie: str | None = None
+    request_headers: list[dict[str, str]] = field(default_factory=list)
+    # When set, each command is passed through it first; None back means the V2 ignores it (a V2
+    # logged in with High Security on takes only signed commands, pretend_v2_login.py).
+    unwrap_command: Callable[[str], str | None] | None = None
     request_lines: list[str] = field(default_factory=list)
     posted: list[tuple[str, str]] = field(default_factory=list)
     client_texts: list[str] = field(default_factory=list)
@@ -67,27 +79,47 @@ class PretendHandler(socketserver.StreamRequestHandler):
         request_line = self.rfile.readline().decode("latin-1").strip()
         headers = read_headers(self.rfile)
         device.request_lines.append(request_line)
-        path = request_line.split(" ")[1] if " " in request_line else ""
+        device.request_headers.append(headers)
+        method, _, rest = request_line.partition(" ")
+        path = rest.split(" ")[0]
         if path == "/ws" and device.websocket_script is not None:
-            self.speak_websocket(device, headers["sec-websocket-key"])
+            self.open_websocket(device, headers)
             return
-        if request_line.startswith("POST "):
-            self.take_post(device, path, headers)
-        answer = device.answers.get(path, device.fallback)
+        body = self.rfile.read(int(headers.get("content-length", "0"))) if method == "POST" else b""
+        if method == "POST":
+            self.take_post(device, path, body.decode())
+        hooked = None
+        if device.on_request is not None:
+            hooked = device.on_request(device, method, path, headers, body)
+        answer = hooked or device.answers.get(path, device.fallback)
         self.wfile.write(
-            f"HTTP/1.1 {answer.status}\r\nContent-Type: {answer.content_type}\r\n"
+            f"HTTP/1.1 {answer.status}\r\nContent-Type: {answer.content_type}\r\n{answer.headers}"
             f"Content-Length: {len(answer.body)}\r\nConnection: close\r\n\r\n".encode()
             + answer.body
         )
 
-    def take_post(self, device: PretendPwr, path: str, headers: dict[str, str]) -> None:
-        form = self.rfile.read(int(headers.get("content-length", "0"))).decode()
+    def open_websocket(self, device: PretendPwr, headers: dict[str, str]) -> None:
+        if device.websocket_cookie is None or headers.get("cookie") == device.websocket_cookie:
+            self.speak_websocket(device, headers["sec-websocket-key"])
+            return
+        self.wfile.write(
+            "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+            f"Sec-WebSocket-Accept: {accept_for(headers['sec-websocket-key'])}\r\n\r\n".encode()
+            + frames_for(("close", None))
+        )
+
+    def take_post(self, device: PretendPwr, path: str, form: str) -> None:
         device.posted.append((path, form))
         if device.on_post is not None:
             device.on_post(device, path, form)
 
     def answer_command(self, device: PretendPwr, command_text: str) -> None:
         device.client_texts.append(command_text)
+        if device.unwrap_command is not None:
+            unwrapped = device.unwrap_command(command_text)
+            if unwrapped is None:
+                return
+            command_text = unwrapped
         if device.v2_pwr_info is None:
             return
         device.v2_pwr_info.update(json.loads(command_text).get("pwr_info", {}))

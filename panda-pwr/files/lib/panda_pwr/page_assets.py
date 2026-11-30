@@ -14,7 +14,7 @@ if TYPE_CHECKING:
     from panda_pwr.server import PandaPwrRequestHandler
 
 ASSET_DIRECTORY = Path(__file__).resolve().parent / "assets"
-SCRIPT_NAMES = ("live.js", "charts.js", "chart_kinds.js", "history.js")
+SCRIPT_NAMES = ("live.js", "charts.js", "chart_kinds.js", "history.js", "v2_login.js")
 SCRIPT_CONTENT_TYPE = "text/javascript; charset=utf-8"
 
 AssetRoute = Callable[["PandaPwrRequestHandler"], None]

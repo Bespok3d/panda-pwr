@@ -16,31 +16,20 @@ from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 
+from panda_pwr.followers import FOLLOWING_FAILURES
 from panda_pwr.monitor_state import ConnectionState, MonitorSnapshot
 from panda_pwr.problems import failure_sentence, not_set_up_state
-from panda_pwr.readers import FOLLOWING_FAILURES, ReaderTiming
+from panda_pwr.readers import ReaderTiming
 from panda_pwr.readings import PowerReading
 from panda_pwr.recognition import Recognition, recognize
+from panda_pwr.retry_timing import SETTING_RECHECK_SECONDS, wait_before_following_again
 from panda_pwr.settings import PwrAddress, read_address_setting
 from panda_pwr.snapshot_store import SnapshotStore
+from panda_pwr.v2_login_setting import V2LoginFiles
+from panda_pwr.v2_signed_commands import V2CommandSigner
 from panda_pwr.websocket_connection import WebSocketConnection
 
 _log = logging.getLogger("bespok3d.panda_pwr")
-
-# A minute's cap kept a Panda PWR back on the network unread for 55 s (Daniel's check, 2026-11-27).
-LONGEST_RETRY_WAIT_SECONDS = 15.0
-SETTING_RECHECK_SECONDS = 5.0
-
-# After a run that brought readings (a silent spell, a changed address), go again almost at once.
-QUICK_RETRY_SECONDS = 0.5
-
-
-def wait_before_following_again(failures_in_a_row: int) -> float:
-    """0.5 s after a run with readings, then 2, 4 and 8 s, then every 15 s."""
-    if failures_in_a_row == 0:
-        return QUICK_RETRY_SECONDS
-    return min(LONGEST_RETRY_WAIT_SECONDS, float(2 ** min(failures_in_a_row, 6)))
-
 
 class PwrMonitor:
     def __init__(
@@ -48,14 +37,19 @@ class PwrMonitor:
         settings_path: Path | None,
         timing: ReaderTiming | None = None,
         on_reading: Callable[[PowerReading], None] | None = None,
+        saved_login_path: Path | None = None,
     ) -> None:
         self._settings_path = settings_path
+        self.login_files = V2LoginFiles(settings_path, saved_login_path)
         self._on_reading = on_reading
         self.timing = timing or ReaderTiming()
         self.store = SnapshotStore()
         self._stopping = threading.Event()
+        # Set to follow the Panda PWR again at once (a login kept or forgotten on the page).
+        self._follow_again = threading.Event()
         self._following: PwrAddress | None = None
         self._v2_connection: WebSocketConnection | None = None
+        self._v2_signer: V2CommandSigner | None = None
         self._readings_this_time = 0
 
     def snapshot(self) -> MonitorSnapshot:
@@ -67,8 +61,17 @@ class PwrMonitor:
     def v2_connection(self) -> WebSocketConnection | None:
         return self._v2_connection
 
+    def v2_signer(self) -> V2CommandSigner | None:
+        return self._v2_signer
+
     def stop(self) -> None:
         self._stopping.set()
+        self._follow_again.set()
+
+    def follow_again(self, sentence: str) -> None:
+        """Drop the current connection and start over now, saying why on the page meanwhile."""
+        self._update(state=ConnectionState.CONNECTING, reading=None, problem=sentence)
+        self._follow_again.set()
 
     def run(self) -> None:
         failures_in_a_row = 0
@@ -77,11 +80,13 @@ class PwrMonitor:
             if setting.address is None:
                 state = not_set_up_state(setting.problem)
                 self._replace(MonitorSnapshot(state, problem=setting.problem))
-                self._stopping.wait(SETTING_RECHECK_SECONDS)
+                self._follow_again.wait(SETTING_RECHECK_SECONDS)
                 continue
             got_readings = self._follow(setting.address)
             failures_in_a_row = 0 if got_readings else failures_in_a_row + 1
-            self._stopping.wait(wait_before_following_again(failures_in_a_row))
+            if self._follow_again.wait(wait_before_following_again(failures_in_a_row)):
+                failures_in_a_row = 0
+            self._follow_again.clear()
 
     def _follow(self, address: PwrAddress) -> bool:
         """True when at least one reading arrived before following ended."""
@@ -97,7 +102,7 @@ class PwrMonitor:
         return self._readings_this_time > 0
 
     def _recognize_and_follow(self, address: PwrAddress) -> None:
-        recognition = recognize(address)
+        recognition = recognize(address, self.login_files)
         if recognition.follower is None:
             self._show_not_followed(recognition)
             return
@@ -127,16 +132,18 @@ class PwrMonitor:
         if firmware is not None and firmware.version != version:
             self._update(firmware=replace(firmware, version=version))
 
-    def take_v2_connection(self, connection: WebSocketConnection | None) -> None:
-        self._v2_connection = connection
+    def take_v2_connection(
+        self, connection: WebSocketConnection | None, signer: V2CommandSigner | None
+    ) -> None:
+        self._v2_connection, self._v2_signer = connection, signer
 
     def should_stop_following(self) -> bool:
-        if self._stopping.is_set():
+        if self._follow_again.is_set():
             return True
         return read_address_setting(self._settings_path).address != self._following
 
     def pause(self, seconds: float) -> None:
-        self._stopping.wait(seconds)
+        self._follow_again.wait(seconds)
 
     def _replace(self, snapshot: MonitorSnapshot) -> None:
         self.store.replace(snapshot)

@@ -6,7 +6,8 @@ Measured on 2026-11-29 (a V2 on firmware V1.0.0, API 4): with High Security on a
 `/device-info` still answers, `/auth/status` answers `enabled` true and `authenticated` false, the
 data paths redirect to `/login`, and `/ws` opens but sends nothing. So the V2 is recognized, and
 `/auth/status` says why it cannot be read; without asking, the page could only say the connection
-dropped. This plugin cannot log in, so it does not open `/ws` at all then.
+dropped. Without a login it does not open `/ws` at all then; with one (since 0.0.19, turned on in
+the settings), it logs in first (v2_high_security_access.py).
 
 Only the two flags are read from the answer, which also carries a session id: nothing else is kept.
 Any other answer (none, not JSON, flags missing) counts as no login needed, so following goes on as

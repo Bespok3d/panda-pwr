@@ -17,11 +17,10 @@ from __future__ import annotations
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 
-from panda_pwr.device_http import DeviceUnreachableError, get_json_object
+from panda_pwr.device_http import get_json_object
 from panda_pwr.dragonpwr import DRAGONPWR_STATE_PATH, dragonpwr_reading_from
-from panda_pwr.firmware import FirmwareFamily
 from panda_pwr.freshness import V2_STALE_AFTER_SECONDS
 from panda_pwr.protocols import (
     STOCK_V1_READINGS_PATH,
@@ -32,8 +31,12 @@ from panda_pwr.protocols import (
 from panda_pwr.readings import PowerReading
 from panda_pwr.settings import PwrAddress
 from panda_pwr.tcp_keepalive import turn_on_keepalive
-from panda_pwr.websocket_connection import WebSocketClosedError, WebSocketConnection
-from panda_pwr.websocket_handshake import WebSocketRefusedError, connect_websocket
+from panda_pwr.v2_signed_commands import V2CommandSigner
+from panda_pwr.websocket_connection import WebSocketConnection
+from panda_pwr.websocket_handshake import connect_websocket
+
+if TYPE_CHECKING:
+    from panda_pwr.v2_login import V2Session
 
 
 @dataclass(frozen=True)
@@ -55,7 +58,9 @@ class ReadingSink(Protocol):
 
     def take_firmware_version(self, version: str) -> None: ...
 
-    def take_v2_connection(self, connection: WebSocketConnection | None) -> None: ...
+    def take_v2_connection(
+        self, connection: WebSocketConnection | None, signer: V2CommandSigner | None
+    ) -> None: ...
 
     def should_stop_following(self) -> bool: ...
 
@@ -70,18 +75,23 @@ class UnexpectedAnswerError(Exception):
     """The device answered, but not with readings. The message is ours, safe to show."""
 
 
-def follow_v2(address: PwrAddress, sink: ReadingSink, timing: ReaderTiming) -> None:
+def follow_v2(
+    address: PwrAddress, sink: ReadingSink, timing: ReaderTiming, login: V2Session | None = None
+) -> None:
+    """`login` is the session of a V2 with High Security on (v2_login.py), else None."""
+    cookie = "" if login is None else login.cookie
     raw_socket, early_bytes = connect_websocket(
-        address, V2_WEBSOCKET_PATH, timing.connect_timeout_seconds
+        address, V2_WEBSOCKET_PATH, timing.connect_timeout_seconds, cookie
     )
     turn_on_keepalive(raw_socket)
     raw_socket.settimeout(timing.idle_tick_seconds)
     connection = WebSocketConnection(raw_socket, early_bytes)
-    sink.take_v2_connection(connection)
+    signer = None if login is None else V2CommandSigner(login.key)
+    sink.take_v2_connection(connection, signer)
     try:
         listen_to_v2(connection, sink, timing)
     finally:
-        sink.take_v2_connection(None)
+        sink.take_v2_connection(None, None)
         connection.close()
 
 
@@ -130,22 +140,3 @@ def follow_stock_v1(address: PwrAddress, sink: ReadingSink, timing: ReaderTiming
 def follow_dragonpwr(address: PwrAddress, sink: ReadingSink, timing: ReaderTiming) -> None:
     poll = (DRAGONPWR_STATE_PATH, dragonpwr_reading_from, timing.dragonpwr_poll_seconds)
     poll_for_readings(address, sink, poll)
-
-
-Follower = Callable[[PwrAddress, ReadingSink, ReaderTiming], None]
-
-FOLLOWERS: dict[FirmwareFamily, Follower] = {
-    FirmwareFamily.V2: follow_v2,
-    FirmwareFamily.STOCK_V1: follow_stock_v1,
-    FirmwareFamily.COMMUNITY_V1: follow_dragonpwr,
-}
-
-# Every way following can end short of a stop. Their messages are ours, except OSError's.
-FOLLOWING_FAILURES = (
-    OSError,
-    DeviceUnreachableError,
-    WebSocketRefusedError,
-    WebSocketClosedError,
-    DeviceSilentError,
-    UnexpectedAnswerError,
-)

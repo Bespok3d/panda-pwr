@@ -45,6 +45,12 @@ def build_argument_parser() -> argparse.ArgumentParser:
         default=None,
         help="where the minute rows of the readings are kept; none: no history",
     )
+    parser.add_argument(
+        "--v2-login-file",
+        type=Path,
+        default=None,
+        help="where a V2's High Security login is kept, entered on the page; none: never logs in",
+    )
     return parser
 
 
@@ -68,7 +74,11 @@ def main(arguments: list[str]) -> int:
         stream=sys.stdout, level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s"
     )
     recorder = history_recorder(options.history_database, options.settings)
-    monitor = PwrMonitor(options.settings, on_reading=recorder.add if recorder else None)
+    monitor = PwrMonitor(
+        options.settings,
+        on_reading=recorder.add if recorder else None,
+        saved_login_path=options.v2_login_file,
+    )
     server = build_server(options.bind, options.port, monitor, recorder)
     stop_on_termination(server, monitor)
     threading.Thread(target=monitor.run, name="panda-pwr-monitor", daemon=True).start()

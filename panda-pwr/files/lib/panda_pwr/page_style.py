@@ -52,4 +52,15 @@ table { border-collapse: collapse; font-size: 0.875rem; font-variant-numeric: ta
 th, td { text-align: right; padding: 0.25rem 0.75rem; border-bottom: 1px solid var(--grid); }
 th:first-child, td:first-child { text-align: left; }
 details { margin: 0.5rem 0 1rem; }
+.panel { background: var(--surface); border: 1px solid var(--ring); border-radius: 0.5rem;
+  padding: 0.75rem 1rem; }
+.panel-state { margin: 0 0 0.5rem; font-weight: 600; }
+.login-row { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.25rem; }
+.login-row input { flex: 1 1 12rem; font: inherit; color: var(--ink); background: var(--plane);
+  border: 1px solid var(--ring); border-radius: 0.375rem; padding: 0.35rem 0.6rem; }
+.login-row input:focus { outline: 2px solid var(--series-1); outline-offset: 1px; }
+.login-row button { font: inherit; color: var(--ink); background: var(--surface);
+  border: 1px solid var(--ring); border-radius: 999px; padding: 0.3rem 1rem; cursor: pointer; }
+.login-row button.primary { border-color: var(--series-1); font-weight: 600; }
+#v2-login-message:empty { display: none; }
 """

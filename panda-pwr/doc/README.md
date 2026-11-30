@@ -102,7 +102,9 @@ afterwards. If anything about that is in doubt, the printer stays on.
   to it. This plugin keeps only the readings and the firmware version from that message and drops
   the rest at once: it is never logged, stored or shown. With High Security on, the V2 sends nothing
   without a login, which closes that leak, but this version of the plugin cannot read it then: its
-  page says High Security is on. Turn High Security off to use the plugin, for now.
+  page says High Security is on. To read it anyway, turn on "Log in with High Security on" (an
+  experiment, since 0.0.19) and enter the Panda PWR's password on the plugin's page: the plugin
+  tries it once and keeps only a key made from it on the printer, never the password.
 - This is an `experiment` release: expect it to change.
 
 ## Requirements

@@ -15,6 +15,7 @@ from typing import Any
 
 from panda_pwr.page_style import PAGE_STYLE
 from panda_pwr.page_template import HISTORY_TEMPLATE, PAGE_TEMPLATE
+from panda_pwr.page_v2_login import v2_login_section
 
 REFRESH_SECONDS = 5
 # The states the summary shows calmly. Every other state, and a stale reading, shows as a problem.
@@ -31,6 +32,7 @@ def render_status_page(version: str, status: dict[str, Any]) -> str:
         version=escape(version),
         live=render_live_fragment(status),
         history=history_section(status.get("history")),
+        v2_login=v2_login_section(status),
     )
 
 

@@ -6,9 +6,10 @@ Routes are matched against the path alone, exactly, with the query string discar
 Fluidd and Mainsail append cache-busting parameters, so a match against the raw request target
 404s in a way that looks like something else.
 
-The only POST routes switch a USB port (`usb_routes.py`, since 0.0.4). A POST body is drained
-before anything else: this server keeps connections alive, and a body left in the socket would be
-parsed as the start of the next request.
+The POST routes switch a USB port (`usb_routes.py`, since 0.0.4) and keep or forget a V2's
+High Security login (`v2_login_routes.py`, since 0.0.19). A POST body is read before anything else:
+this server keeps connections alive, and a body left in the socket would be parsed as the start of
+the next request. It is held for the route (`posted_body`) and never logged.
 """
 
 from __future__ import annotations
@@ -30,6 +31,8 @@ from panda_pwr.page_assets import ASSET_ROUTES
 from panda_pwr.service_identity import SERVICE_NAME, SERVICE_VERSION
 from panda_pwr.status import status_document
 from panda_pwr.usb_routes import USB_GET_ROUTES, USB_POST_ROUTES
+from panda_pwr.v2_login_routes import V2_LOGIN_POST_ROUTES
+from panda_pwr.v2_login_setting import v2_login_summary
 
 _log = logging.getLogger("bespok3d.panda_pwr")
 
@@ -58,6 +61,8 @@ class PandaPwrRequestHandler(BaseHTTPRequestHandler):
 
     server: PandaPwrServer
 
+    posted_body = b""
+
     server_version = f"{SERVICE_NAME}/{SERVICE_VERSION}"
     sys_version = ""
     protocol_version = "HTTP/1.1"
@@ -66,13 +71,14 @@ class PandaPwrRequestHandler(BaseHTTPRequestHandler):
         self._dispatch(GET_ROUTES)
 
     def do_POST(self) -> None:  # noqa: N802  the name belongs to BaseHTTPRequestHandler
-        self._drain_the_body()
+        self.posted_body = self._read_the_body()
         self._dispatch(POST_ROUTES)
 
-    def _drain_the_body(self) -> None:
+    def _read_the_body(self) -> bytes:
         announced_length = int(self.headers.get("Content-Length", "0") or 0)
-        if announced_length > 0:
-            self.rfile.read(min(announced_length, MAXIMUM_BODY_BYTES))
+        if announced_length <= 0:
+            return b""
+        return self.rfile.read(min(announced_length, MAXIMUM_BODY_BYTES))
 
     def _dispatch(self, routes: dict[str, Route]) -> None:
         requested_path = urlsplit(self.path).path
@@ -92,6 +98,7 @@ class PandaPwrRequestHandler(BaseHTTPRequestHandler):
         recorder = self.server.recorder
         if recorder is not None:
             status["history"] = recorder.history_document_summary()
+        status["v2_login"] = v2_login_summary(self.server.monitor.login_files)
         return status
 
     def respond_text(self, content_type: str, text: str) -> None:
@@ -146,7 +153,7 @@ GET_ROUTES: dict[str, Route] = {
     "/live": serve_live_fragment,
 }
 
-POST_ROUTES: dict[str, Route] = {**USB_POST_ROUTES}
+POST_ROUTES: dict[str, Route] = {**USB_POST_ROUTES, **V2_LOGIN_POST_ROUTES}
 
 
 def build_server(

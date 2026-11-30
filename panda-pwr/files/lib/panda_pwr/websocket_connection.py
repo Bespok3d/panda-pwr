@@ -33,6 +33,10 @@ BASE_HEADER_BYTES = 2
 EXTENDED_LENGTH_FORMATS = {126: ">H", 127: ">Q"}
 MASK_BYTES = 4
 LONGEST_CONTROL_PAYLOAD = 125
+# A signed command (v2_signed_commands.py) is about 150 bytes, past the one-byte length; nothing
+# sent comes near this cap.
+LONGEST_COMMAND = 4096
+TWO_BYTE_LENGTH = 126
 # The V2's first message, its largest, is a few kilobytes; anything near this is not a Panda PWR.
 MAXIMUM_MESSAGE_BYTES = 1 << 20
 
@@ -66,6 +70,13 @@ def frame_header_size(buffer: bytes) -> tuple[int, int] | None:
 
 def unmasked(payload: bytes, mask: bytes) -> bytes:
     return bytes(byte ^ mask[position % MASK_BYTES] for position, byte in enumerate(payload))
+
+
+def masked_length(size: int) -> bytes:
+    """The length field of a masked frame: in the second byte up to 125, else in two more."""
+    if size <= LONGEST_CONTROL_PAYLOAD:
+        return bytes([MASKED_BIT | size])
+    return bytes([MASKED_BIT | TWO_BYTE_LENGTH]) + struct.pack(">H", size)
 
 
 class WebSocketConnection:
@@ -137,9 +148,9 @@ class WebSocketConnection:
 
     def _send_frame(self, opcode: int, payload: bytes) -> None:
         """A client must mask every frame it sends (RFC 6455 5.3). Commands are short."""
-        if len(payload) > LONGEST_CONTROL_PAYLOAD:
+        if len(payload) > LONGEST_COMMAND:
             raise WebSocketClosedError("a message this long is never sent to the Panda PWR")
         mask = os.urandom(MASK_BYTES)
-        header = bytes([FINAL_FRAGMENT_BIT | opcode, MASKED_BIT | len(payload)])
+        header = bytes([FINAL_FRAGMENT_BIT | opcode]) + masked_length(len(payload))
         with self._sending:
             self._socket.sendall(header + mask + unmasked(payload, mask))

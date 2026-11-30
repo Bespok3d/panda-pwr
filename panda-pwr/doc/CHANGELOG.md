@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.0.19
+
+The plugin can now read a Panda PWR V2 with High Security switched on. This is an experiment, off
+by default: turn on "Log in with High Security on" in the plugin's settings in the Bespok3d app,
+then enter the Panda PWR's password once on the plugin's page.
+
+The password never goes through the Bespok3d app and is not kept. The page sends it to the plugin
+on the printer, which tries it on the Panda PWR once, the same way the Panda PWR's own page logs in,
+and keeps only a key made from it, in a file only the printer's administrator can read. A password
+the Panda PWR refuses is not kept. If the Panda PWR later refuses the kept login, or its password
+is changed, the plugin stops trying and the page asks for the password again, so it never locks
+you out with repeated attempts. The plugin also checks that the device proves it knows the
+password, so another device at the same address is not trusted, and the kept login is tied to the
+Panda PWR it was entered for. Uninstalling the plugin removes the kept login; "Forget the kept
+login" on the page does it at any time, and the plugin stops reading at once. The form takes
+requests only from the plugin's own page, behind the printer's own login.
+
+While logged in, the USB ports are switched with commands signed the way the Panda PWR's own page
+signs them, which a V2 with High Security on requires.
+
+Not yet seen on a real V2: how long the Panda PWR keeps a login before asking again.
+
+The version number 0.0.18 belongs to the DragonPWR USB switch, which is being written in parallel.
+
 ## 0.0.17
 
 A Panda PWR V2 with High Security switched on now gets a clear message instead of "not reachable".

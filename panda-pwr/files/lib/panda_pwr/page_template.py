@@ -22,6 +22,7 @@ PAGE_TEMPLATE = """<!DOCTYPE html>
 <h1>Panda PWR</h1>
 <div id="live" aria-live="polite">{live}</div>
 {history}
+{v2_login}
 <p class="note">This page only reads your Panda PWR. Its USB ports can be switched from Fluidd and
 Mainsail; nothing in this plugin can switch your printer's power.</p>
 <p class="note">Version {version} is installed and running.
@@ -30,6 +31,7 @@ Mainsail; nothing in this plugin can switch your printer's power.</p>
 <script src="assets/charts.js"></script>
 <script src="assets/chart_kinds.js"></script>
 <script src="assets/history.js"></script>
+<script src="assets/v2_login.js"></script>
 </body>
 </html>
 """

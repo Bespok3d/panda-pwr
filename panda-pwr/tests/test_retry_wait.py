@@ -4,7 +4,7 @@
 
 from __future__ import annotations
 
-from panda_pwr.monitor import QUICK_RETRY_SECONDS, wait_before_following_again
+from panda_pwr.retry_timing import QUICK_RETRY_SECONDS, wait_before_following_again
 
 
 def test_after_a_run_with_readings_it_goes_again_at_once() -> None:

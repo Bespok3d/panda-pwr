@@ -3,7 +3,9 @@
 """Opening a WebSocket (RFC 6455) to the Panda PWR V2, standard library only.
 
 The V2's `/ws` takes a plain client: no Origin header and no login while its High Security switch
-is off (measured 2026-11-26, from the Mac and from the U1).
+is off (measured 2026-11-26, from the Mac and from the U1). With it on, the handshake carries the
+login's session cookie and the V2's own address as its Origin, as its page's would (measured
+2026-11-30: the first message and the pushes then come as with it off).
 
 Layer Intervalometer needs a client like this too. With a third user it moves into `lib_bespok3d`
 (rule of three); until then each plugin keeps its own (DESIGN.md 10).
@@ -17,6 +19,7 @@ import os
 import socket
 
 from panda_pwr.settings import PwrAddress
+from panda_pwr.v2_auth_http import origin_of
 
 # Fixed by RFC 6455: the server proves it speaks WebSocket by hashing our key with this.
 HANDSHAKE_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
@@ -29,13 +32,13 @@ class WebSocketRefusedError(Exception):
 
 
 def connect_websocket(
-    address: PwrAddress, path: str, timeout_seconds: float
+    address: PwrAddress, path: str, timeout_seconds: float, login_cookie: str = ""
 ) -> tuple[socket.socket, bytes]:
     """The open socket and any frame bytes that arrived with the handshake's answer."""
     connection = socket.create_connection((address.host, address.port), timeout=timeout_seconds)
     try:
         key = base64.b64encode(os.urandom(16)).decode("ascii")
-        connection.sendall(handshake_request(address, path, key))
+        connection.sendall(handshake_request(address, path, key, login_cookie))
         answer, early_frames = read_handshake_answer(connection)
         check_handshake_answer(answer, key)
     except BaseException:
@@ -44,10 +47,14 @@ def connect_websocket(
     return connection, early_frames
 
 
-def handshake_request(address: PwrAddress, path: str, key: str) -> bytes:
+def handshake_request(address: PwrAddress, path: str, key: str, login_cookie: str = "") -> bytes:
+    login_lines = ""
+    if login_cookie:
+        login_lines = f"Origin: {origin_of(address)}\r\nCookie: {login_cookie}\r\n"
     return (
         f"GET {path} HTTP/1.1\r\n"
         f"Host: {address.for_display()}\r\n"
+        f"{login_lines}"
         "Upgrade: websocket\r\n"
         "Connection: Upgrade\r\n"
         f"Sec-WebSocket-Key: {key}\r\n"

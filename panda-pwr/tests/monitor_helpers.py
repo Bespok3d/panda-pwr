@@ -42,9 +42,9 @@ def settings_for(tmp_path: Path, host: str) -> Path:
 
 @contextmanager
 def monitoring(
-    settings: Path | None, timing: ReaderTiming = QUICK_TIMING
+    settings: Path | None, timing: ReaderTiming = QUICK_TIMING, saved_login: Path | None = None
 ) -> Iterator[PwrMonitor]:
-    monitor = PwrMonitor(settings, timing)
+    monitor = PwrMonitor(settings, timing, saved_login_path=saved_login)
     loop = threading.Thread(target=monitor.run, daemon=True)
     loop.start()
     try:

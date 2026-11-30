@@ -10,8 +10,9 @@ Rule Zero applies.
 reachable" about 25 s later and its last values are shown as not current). Milestones 0, 1, 2 and 2b
 passed on his V2. A stock V1 passed with Daniel (the USB switches on 0.0.10, 0.0.13's checks).
 DragonPWR is read since 0.0.14, tested against a pretend device and Daniel's simulator; his run on a
-real DragonPWR is still to come. 0.0.17 (written 2026-11-29, not committed) says plainly when a
-V2 has High Security on (section 10). **Next:** Daniel's 0.0.16, the DragonPWR USB switch with its control
+real DragonPWR is still to come. 0.0.17 says plainly when a V2 has High Security on, and 0.0.19
+logs in to one behind an experimental setting (section 10); both passed on his U1 on 2026-11-30.
+**Next:** Daniel's 0.0.16, the DragonPWR USB switch with its control
 token (he writes it, Mauricio reviews). **Before 0.1.0, the first release (section 11):** the USB
 switch seen refused while printing, pruning by days seen on the U1, DragonPWR read on real hardware,
 and BIQU told that the plugin supports the community firmware (the email goes out before the release,
@@ -508,8 +509,45 @@ Still to run, read-only unless said:
   `enabled` true and `authenticated` not true the state is `login-required`, the page says High
   Security is on and how to turn it off, `/ws` is not opened, and it is asked again on the usual
   retry (at most 15 s apart); any other answer follows as before. Only the two flags are read (the
-  answer also carries a session id). Full support means the V2's login (challenge, salted rounds,
+  answer also carries a session id). **0.0.17 on his U1 (2026-11-29, 23:47 Berlin, his
+  screenshot): with High Security on, the page shows the sentence, names the V2 and firmware, and
+  keeps the history. High Security off again: read again with no restart (his word).** Full support means the V2's login (challenge, salted rounds,
   `PWRSESSION` cookie), worked out from the device, not published: after 0.1.0, and asked of BIQU.
+  **Read from the V2's own page and measured on his V2 (2026-11-30, handoff file 20):** the login
+  works from Python's standard library (PBKDF2-SHA256, 20000 rounds, then HMAC proofs both ways);
+  with the `PWRSESSION` cookie on its handshake `/ws` sends the first message and the pushes as with
+  High Security off, and the cookie works for a second connection. The salt stayed the same between
+  challenges, so the derived verifier could be kept in place of the password (proposed). Where the
+  credential is kept (a setting, or the plugin's own page, his idea) is not decided.
+  **Decided 2026-11-30 (Mauricio): the plugin's own page.** **0.0.19 (written 2026-11-30):** a toggle
+  `V2_HIGH_SECURITY_LOGIN`, off by default (an experiment, to hide or remove before 0.1.0 if not
+  ready); with it on, the page shows a form (`POST /v2-login`, `POST /v2-login/forget`, both behind
+  Moonraker's auth in nginx). The password is tried on the V2 once and never kept: the verifier,
+  salt and rounds go to `$BESPOK3D_PLUGINS/panda-pwr/v2-login.json` (mode 600; the plugin's own
+  directory, which an update keeps and an uninstall removes, read in the daemon's extraction and
+  uninstaller, 2026-11-30). One login per follow; a refused login, a changed salt or a V2 that
+  cannot prove the verifier marks the file refused and nothing is tried until a new password is
+  entered; `/ws` then carries the cookie and an Origin. Modules: `v2_auth_protocol.py`,
+  `v2_auth_http.py`, `v2_login.py`, `v2_credential.py`, `v2_login_setting.py`,
+  `v2_high_security_access.py`, `v2_login_routes.py`, `page_v2_login.py`, `assets/v2_login.js`.
+  Tested against a pretend V2 whose login is written separately in the tests.
+  **The first build on his U1 (2026-11-30, his screenshots and pastes):** with the setting off it
+  reads and says so; the form shows when on; the password was accepted and the V2 read; the file
+  is `-rw------- root root` in `/userdata/bespok3d/usr/local/plugins/panda-pwr/`, so the service
+  writes there; **a USB switch from Fluidd failed** ("Error Setting Device Status"); after "Forget"
+  the file was gone but the page kept reading (the open session stayed up); the banner kept the
+  old state until the next retry; the form looked bare. **Fixed in the same 0.0.19 (not
+  released):** commands are signed while logged in (`v2_signed_commands.py`: `seq` from 1,
+  `payload`, `mac` = HMAC(session key, `PWR-WEB-WS-V1:<seq>:<payload>`), as the V2's page does);
+  saving or forgetting drops the connection and follows again at once (`PwrMonitor.follow_again`),
+  showing "Logging in" meanwhile; the page's look. **Daniel's advice (2026-11-30), taken:** the
+  login is tied to the device (`v2_identity.py`, a SHA-256 of `/device-info`'s uuid and mac); the
+  routes refuse requests from other sites (a header only the page's script sends, and the Origin's
+  host must be the page's own); atomic writes and forget were already there; refusals are told
+  apart from network failures. **The fixed 0.0.19 passed on his U1 (2026-11-30, his word):** the
+  login with the banner following it, USB switched from Fluidd while logged in, Forget back to
+  asking for the password, everything off again afterwards. Not measured: the session's lifetime, a login blocked for too many
+  attempts (retried on the usual wait, at most 15 s).
 - The V2's rating against the U1's peak draw (check 4).
 
 1. Does the V2 speak the documented API? From the Mac (replace the address):

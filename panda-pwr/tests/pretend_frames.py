@@ -46,7 +46,7 @@ def client_frame(connection: socket.socket) -> tuple[int, bytes]:
     length = second_byte & 0x7F
     if length == 126:
         length = struct.unpack(">H", read_exactly(connection, 2))[0]
-    if length == 127:
+    elif length == 127:
         length = struct.unpack(">Q", read_exactly(connection, 8))[0]
     mask = read_exactly(connection, 4)
     payload = bytes(

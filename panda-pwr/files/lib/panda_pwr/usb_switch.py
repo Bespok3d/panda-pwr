@@ -94,7 +94,9 @@ def send_to_v2(monitor: PwrMonitor, port: UsbPortName, switched_on: bool) -> Non
     connection = monitor.v2_connection()
     if connection is None:
         raise WebSocketClosedError("the Panda PWR is not connected")
-    connection.send_text(v2_usb_command(port, switched_on))
+    command = v2_usb_command(port, switched_on)
+    signer = monitor.v2_signer()
+    connection.send_text(command if signer is None else signer.envelope(command))
 
 
 def send_to_stock_v1(monitor: PwrMonitor, port: UsbPortName, switched_on: bool) -> None:
