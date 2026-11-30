@@ -669,6 +669,17 @@ armed and cancelled with nothing plugged into the main output.
 
 ### 0.0.20 native USB integration (originally planned for 0.0.18)
 
+**The token setting defaults to `web` (found by Mauricio on his U1, 2026-11-30, during the V2
+check of 0.0.20):** saving any of the plugin's settings in the B3 app failed with
+`daemon 400: Variable 'DRAGONPWR_CONTROL_TOKEN' allows only letters, numbers, spaces, and
+. , - : / _ @. Got: ''`. The app sends every field, and the daemon on the printer refuses an
+empty text value; the daemon's source accepts one since (0.15.0-pre), but the plugin declares
+`min_daemon_version` 0.14.0. `web` is what the plugin already sends when no token is set, so the
+default changes nothing on the device; the page treats `web` and empty alike as no token. A test
+holds that no optional text setting defaults to empty. With `web` typed in, the V2 check passed:
+readings, USB-A and USB-C from Fluidd, the High Security login, switching while logged in, Forget,
+and reading again with everything off.
+
 Native discovery retains the device and boot identifiers and USB capability. The USB-only
 transport accepts an explicit control header, sends one request, and never follows redirects or
 replays a refusal. The existing USB routes now dispatch native USB-A explicitly, with a serialized identity and

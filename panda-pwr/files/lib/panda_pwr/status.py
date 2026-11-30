@@ -15,6 +15,7 @@ from panda_pwr.firmware import DetectedFirmware
 from panda_pwr.freshness import reading_is_current, stale_after_seconds
 from panda_pwr.monitor_state import ConnectionState, MonitorSnapshot
 from panda_pwr.readings import PowerReading
+from panda_pwr.settings import is_web_mode
 
 if TYPE_CHECKING:
     from panda_pwr.monitor import PwrMonitor
@@ -113,6 +114,6 @@ def monitor_status_document(monitor: PwrMonitor) -> dict[str, Any]:
     address = monitor.following_address()
     if firmware is not None and firmware.native_identity is not None and address is not None:
         token = monitor.native_control_token(address)
-        status["native_web_mode"] = token == ""
+        status["native_web_mode"] = is_web_mode(token)
         status["native_token_invalid"] = token is None
     return status

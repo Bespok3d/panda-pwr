@@ -31,7 +31,8 @@
       "key": "DRAGONPWR_CONTROL_TOKEN",
       "label": "DragonPWR control token",
       "type": "text",
-      "hint": "Optional. Empty uses web mode. Stored in plain text; use only a trusted printer and network.",
+      "default": "web",
+      "hint": "Only for a Panda PWR V1 on the DragonPWR firmware. Keep web if no control token is set on the DragonPWR; otherwise enter that token. Do not leave it empty. Stored in plain text; use only a trusted printer and network.",
       "required": false,
       "userEditable": true,
       "scope": "printer"
@@ -80,8 +81,9 @@
       },
       {
         "name": "DRAGONPWR_CONTROL_TOKEN",
-        "description": "Existing DragonPWR control token, optional; never expanded into files.",
-        "required": false
+        "description": "Existing DragonPWR control token, or web when none is set; never expanded into files.",
+        "required": false,
+        "default": "web"
       }
     ]
   },

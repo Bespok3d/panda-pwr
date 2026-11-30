@@ -15,6 +15,9 @@ DragonPWR USB-C, DragonPWR firmware on V2 hardware, and DragonPWR's experimental
 switching controls remain unsupported. Stock firmware support and the experimental
 V2 High Security login and signed switching remain available.
 
+The new DragonPWR control token setting starts as `web`, meaning no token. Leave it so if you
+have no DragonPWR: an empty value stops the Bespok3d app from saving the plugin's settings.
+
 DragonPWR USB switching was originally planned for 0.0.18.
 
 ## 0.0.19

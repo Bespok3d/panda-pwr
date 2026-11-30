@@ -52,9 +52,10 @@ can switch them through Moonraker, for example
 With no control token set on your DragonPWR, anyone on your network who can reach it
 can switch its USB port. Setting a control token on the DragonPWR and entering the same
 token in **DragonPWR control token** in the plugin's Config tab restricts USB control to
-clients that provide the token. Leave the plugin setting empty only if the DragonPWR
-has no token set. If the device refuses a token, the plugin reports an error instead
-of trying without it.
+clients that provide the token. The setting starts as `web`, which means no token: keep it
+that way if the DragonPWR has no token set, and do not leave it empty, because the Bespok3d app
+then cannot save the plugin's settings. If you do not have a DragonPWR, leave it at `web`. If the
+device refuses a token, the plugin reports an error instead of trying without it.
 Choose 1 to 64 characters from letters, digits and `.,-:/_@` to fit both platforms.
 DragonPWR permits other printable non-space ASCII characters, but Bespok3d does not accept all
 of them. The plugin never creates or changes a device token.

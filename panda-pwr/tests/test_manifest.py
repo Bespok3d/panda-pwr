@@ -240,6 +240,18 @@ def test_native_token_is_optional_and_never_expanded() -> None:
     setting = next(entry for entry in MANIFEST["config"] if entry["key"] == key)
     assert setting["type"] == "text" and setting["scope"] == "printer"
     assert setting["required"] is False and setting["userEditable"] is True
+    assert setting["default"] == "web"
     assert "$" + key not in json.dumps(MANIFEST)
     assert all("$" + key not in path.read_text(encoding="utf-8", errors="ignore")
                for path in shipped_files())
+
+
+def test_no_optional_text_setting_defaults_to_empty() -> None:
+    """The daemon a printer runs today refuses an empty text setting when settings are saved
+    ("Variable ... allows only letters, numbers, spaces ... Got: ''", seen on a U1 with 0.0.20), so
+    an optional text setting left empty broke saving any of the plugin's settings."""
+    optional_text = [entry for entry in MANIFEST["config"]
+                     if entry["type"] == "text" and not entry["required"]]
+    assert optional_text, "the DragonPWR token is an optional text setting"
+    for entry in optional_text:
+        assert str(entry.get("default", "")).strip(), entry["key"]

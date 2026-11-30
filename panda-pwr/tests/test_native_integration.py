@@ -52,7 +52,7 @@ def native_commands(outcome: str = "accepted") -> PretendPwr:
     return device
 
 
-@pytest.mark.parametrize("token", ["", TOKEN])
+@pytest.mark.parametrize("token", ["", "web", TOKEN])
 def test_native_transport_confirms_once_and_preserves_status_privacy(
     tmp_path: Path, token: str
 ) -> None:
@@ -70,7 +70,7 @@ def test_native_transport_confirms_once_and_preserves_status_privacy(
                 switch_usb_port(monitor, UsbPortName.USB_C, True)
             assert refusal.value.http_status == 409
             status = monitor_status_document(monitor)
-            assert status["native_web_mode"] is (token == "")
+            assert status["native_web_mode"] is (token in ("", "web"))
             assert TOKEN not in json.dumps(status) + render_status_page("0.0.20", status)
     assert len(device.posted) == 2
     assert [json.loads(body)["on"] for _, body in device.posted] == [True, False]

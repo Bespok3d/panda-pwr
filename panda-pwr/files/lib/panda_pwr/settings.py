@@ -23,6 +23,9 @@ from panda_pwr.native_validation import MAX_TOKEN_LENGTH, printable_nonspace
 
 HOST_VARIABLE = "PANDA_PWR_HOST"
 TOKEN_VARIABLE = "DRAGONPWR_CONTROL_TOKEN"
+# What DragonPWR takes in its auth header when it has no token. It is also the setting's default:
+# the daemon a printer runs today (0.14) refuses an empty text setting when settings are saved.
+WEB_MODE_TOKEN = "web"
 DEFAULT_HTTP_PORT = 80
 HIGHEST_PORT = 65535
 PLAIN_HTTP_PREFIX = "http://"
@@ -117,4 +120,9 @@ def configured_control_token(settings_path: Path | None, address: PwrAddress) ->
 
 
 def control_header_for_token(token: str) -> str:
-    return token or "web"
+    return token or WEB_MODE_TOKEN
+
+
+def is_web_mode(token: str | None) -> bool:
+    """No token in use: the setting left empty or at its default."""
+    return token in ("", WEB_MODE_TOKEN)
