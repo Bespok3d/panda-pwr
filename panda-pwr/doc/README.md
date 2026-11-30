@@ -7,7 +7,7 @@ power, measures what the printer draws, and has a USB port it can switch on and 
 
 ## What this version does
 
-**Version 0.0.20 shows your Panda PWR's live readings, keeps their history and charts it, and makes
+**Version 0.0.21 shows your Panda PWR's live readings, keeps their history and charts it, and makes
 its USB ports switches in Fluidd and Mainsail.** Its page, reachable from the Bespok3d app
 and at `/panda-pwr/` on your printer, shows the voltage, current, power and energy used, and whether
 the printer's power and the USB ports are on. It refreshes every few seconds. A reading that has

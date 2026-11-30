@@ -17,7 +17,8 @@ The transient stale/unreachable page during reboot was not captured and is defer
 0.0.17 says plainly when a V2 has High Security on, and 0.0.19 logs in to one behind an
 experimental setting (section 10); both passed on Mauricio's U1 on 2026-11-30,
 and the login ships in 0.1.0 with its setting off by default (Mauricio, 2026-11-30).
-**Next:** Mauricio's review and V2 regression of the integrated 0.0.20 contribution.
+**Next:** 0.0.21 (the token setting defaulting to `web`) installed on Mauricio's U1 and a settings
+save seen, then the merge; Daniel's DragonPWR rerun on the final branch passed (2026-11-30).
 **Before 0.1.0, the first release (section 11):** upstream acceptance of the DragonPWR contribution
 (the USB switch refused while printing and pruning by days were both seen on the
 U1 on 2026-11-30, milestone table 2 and 2b),
@@ -669,8 +670,8 @@ armed and cancelled with nothing plugged into the main output.
 
 ### 0.0.20 native USB integration (originally planned for 0.0.18)
 
-**The token setting defaults to `web` (found by Mauricio on his U1, 2026-11-30, during the V2
-check of 0.0.20):** saving any of the plugin's settings in the B3 app failed with
+**0.0.21: the token setting defaults to `web` (found by Mauricio on his U1, 2026-11-30, during the
+V2 check of 0.0.20):** saving any of the plugin's settings in the B3 app failed with
 `daemon 400: Variable 'DRAGONPWR_CONTROL_TOKEN' allows only letters, numbers, spaces, and
 . , - : / _ @. Got: ''`. The app sends every field, and the daemon on the printer refuses an
 empty text value; the daemon's source accepts one since (0.15.0-pre), but the plugin declares

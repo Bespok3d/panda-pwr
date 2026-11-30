@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.0.21
+
+Saving the plugin's settings works again when you have no DragonPWR. 0.0.20 added a DragonPWR
+control token setting that was empty by default, and the Bespok3d daemon on today's printers
+refuses an empty text setting, so every save failed. The setting now starts as `web`, which
+means no token and is what the plugin already sent to a DragonPWR without one. Leave it at `web`
+unless a token is set on your DragonPWR, and do not leave it empty.
+
 ## 0.0.20
 
 You can now switch a DragonPWR V1's USB-A port from Fluidd and Mainsail, with or
@@ -14,9 +22,6 @@ at the same address, the plugin can detect the replacement without a service res
 DragonPWR USB-C, DragonPWR firmware on V2 hardware, and DragonPWR's experimental
 switching controls remain unsupported. Stock firmware support and the experimental
 V2 High Security login and signed switching remain available.
-
-The new DragonPWR control token setting starts as `web`, meaning no token. Leave it so if you
-have no DragonPWR: an empty value stops the Bespok3d app from saving the plugin's settings.
 
 DragonPWR USB switching was originally planned for 0.0.18.
 
