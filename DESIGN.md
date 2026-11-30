@@ -17,8 +17,9 @@ The transient stale/unreachable page during reboot was not captured and is defer
 0.0.17 says plainly when a V2 has High Security on, and 0.0.19 logs in to one behind an
 experimental setting (section 10); both passed on Mauricio's U1 on 2026-11-30,
 and the login ships in 0.1.0 with its setting off by default (Mauricio, 2026-11-30).
-**Next:** 0.0.21 (the token setting defaulting to `web`) installed on Mauricio's U1 and a settings
-save seen, then the merge; Daniel's DragonPWR rerun on the final branch passed (2026-11-30).
+**0.0.21 merged (2026-11-30):** Daniel's DragonPWR USB switch (PR #1) with the token setting
+defaulting to `web`; the V2 regression and a settings save passed on Mauricio's U1, and Daniel's
+DragonPWR rerun on the final branch passed. **Next:** the BIQU email, then 0.1.0.
 **Before 0.1.0, the first release (section 11):** upstream acceptance of the DragonPWR contribution
 (the USB switch refused while printing and pruning by days were both seen on the
 U1 on 2026-11-30, milestone table 2 and 2b),
