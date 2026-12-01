@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # The plugin's tests, as CI runs them. Two callers: the b3-builder release Action runs
 # `sh <plugin>/tests/run.sh` from the repository root after packing, and a non-zero exit stops the
-# release; .github/workflows/tests.yml runs it on every pull request and push. On a development
+# release, both in release.yml and in the pr-build.yml preview. On a development
 # machine run scripts/check.sh instead, which runs these tests plus the linting and the guards.
 #
 # POSIX sh: the runner's sh is dash. It builds a throwaway virtualenv rather than reusing the gate's
