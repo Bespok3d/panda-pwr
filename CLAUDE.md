@@ -61,6 +61,8 @@ path, a raw shell command, or a setup script that runs on the printer. The daemo
 - **Documentation alone does not earn a version bump.** It rides the current version.
 - **Every version bump writes its own `panda-pwr/doc/CHANGELOG.md` entry, in the same change**,
   saying what changed for somebody using the plugin and why. A test checks the entry exists.
+  The public changelog starts at 0.1.0, the first release. `CHANGELOG_DEV.md` at the repository root
+  is the history before it, 0.0.1 to 0.0.21: frozen, never added to and never packaged.
 
 ## The non-negotiables
 
@@ -105,10 +107,19 @@ path, a raw shell command, or a setup script that runs on the printer. The daemo
 
 ## Hard constraints
 
-- **Never run git, with one exception: `git status`.** The maintainer commits. Hand over exact
-  commands instead, one per code block. `git status` can leave an empty `.git/index.lock` on this
-  machine's mount; move it away at once:
-  `mkdir -p _trash/git-locks && mv -f .git/index.lock .git/modules/*/index.lock _trash/git-locks/`.
+- **Git: read, never write.** An assistant may run git commands that only read: `status`, `log`,
+  `diff`, `show`, `blame`, `branch` or `tag` to list, `remote -v`, `ls-files`, `check-ignore` and
+  the like, so it can see the history and the working tree for itself instead of spending a round
+  asking. Nothing that writes: not `add`, `commit`, `push`, `pull`, `fetch`, `checkout`, `switch`,
+  `restore`, `reset`, `stash`, `merge`, `rebase`, `rm`, `mv`, `clean`, `tag` or `branch` to create
+  or delete, and nothing that edits the config, the refs or the index. The maintainer commits and
+  pushes; hand over exact commands instead, one per code block.
+  On the maintainer's machine the repo is reached over a mount that refuses unlinks, so a read that
+  refreshes the index (`status`, `diff`) can leave an empty `.git/index.lock` behind, and a stale one
+  blocks the maintainer's next commit with `Unable to create index.lock: File exists`. After any git
+  command, clear it by moving it rather than deleting it:
+  `mkdir -p _trash/git-locks && mv -f .git/index.lock .git/modules/*/index.lock _trash/git-locks/`
+  (both paths, and neither existing is fine).
   When a change bumps the manifest version, the commit title starts with it:
   `0.0.2: read the power meter`. Commits are signed off (`git commit -s`).
 - **Never delete a file outright. Move it to `_trash/`** (git-ignored) and say what went there.
