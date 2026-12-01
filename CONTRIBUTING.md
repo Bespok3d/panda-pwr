@@ -111,6 +111,10 @@ org's release shape, copied from Bespok3d/panda-breath) builds, tests, signs and
 package, then registers it in the org's main index. `scripts/tag_version_guard.sh` refuses a tag
 whose version the manifest does not declare.
 
+A tag push publishes live. A draft or a prerelease is only for a version ending in `-pre` (for
+example `0.2.0-pre`), started by hand from the Actions tab with the tag, the plugin's name and the
+exact commit; b3-builder refuses a live release of a `-pre` version and a draft of any other.
+
 The release needs the repo public (the app downloads `.b3` files from release assets, and on
 GitHub's free plan the org's secrets do not reach a private repo), the secrets
 `REGISTRY_SIGNING_KEY` and `MAIN_INDEX_TOKEN` available to this repo, and the `plugin-*` tags
