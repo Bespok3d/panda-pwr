@@ -19,13 +19,14 @@ experimental setting (section 10); both passed on Mauricio's U1 on 2026-11-30,
 and the login ships in 0.1.0 with its setting off by default (Mauricio, 2026-11-30).
 **0.0.21 merged (2026-11-30):** Daniel's DragonPWR USB switch (PR #1) with the token setting
 defaulting to `web`; the V2 regression and a settings save passed on Mauricio's U1, and Daniel's
-DragonPWR rerun on the final branch passed. **Next:** the BIQU email, then 0.1.0.
-**Before 0.1.0, the first release (section 11):** upstream acceptance of the DragonPWR contribution
+DragonPWR rerun on the final branch passed. **0.1.0 written (2026-12-01), channel `testing`
+(Mauricio): the first release.** The BIQU email went out on 2026-12-01 (Mauricio).
+**What 0.1.0 waited for, all done (section 11):** upstream acceptance of the DragonPWR contribution
+(PR #1, approved and merged 2026-11-30)
 (the USB switch refused while printing and pruning by days were both seen on the
 U1 on 2026-11-30, milestone table 2 and 2b),
-and BIQU told that the plugin supports the community firmware (the email goes out before the release,
-Mauricio, 2026-11-29). **Milestone 3 (0.2.0, section 5):** the checks are done and nothing is coded;
-it waits on the U1's boot time and Lucio's answer on a host shutdown.
+and BIQU told that the plugin supports the community firmware (the email sent 2026-12-01). **Milestone 3 (0.2.0, section 5):** the checks are done and nothing is coded;
+it waits on Lucio's answer on a host shutdown (the U1 boots in about 25 to 30 s, his estimate).
 
 ## 1. What it is
 
@@ -352,7 +353,7 @@ countdown is not measured yet.
     landing inside the delay of step 4. **If both models restart the countdown from its full length at
     power-up** (Daniel's inference for the V1, 3.1; one reading of the V2's numbers, 3.2), the count
     after an outage is the whole delay again, and **a delay longer than the U1's boot until the
-    service starts closes the window** (inferred). That makes the U1's boot time (asked of Lucio, and
+    service starts closes the window** (inferred). That makes the U1's boot time (about 25 to 30 s, Lucio's estimate on 2026-11-30, still
     to be measured) set the delay's minimum. Otherwise, narrowing it needs a cancel earlier in the
     boot, or the PWR not resuming a countdown after a power loss (a question for BIQU).
 11. **After a completed power-off, any mains outage turns the printer on again** (both models restore
@@ -373,17 +374,24 @@ Every abort and every success is recorded with a reason, as Print Scheduler reco
   and `/usr/sbin/halt`.
 - So the shutdown is a daemon and jinni capability (the realm law: the device fact, which command
   and which stop scripts, belongs in the U1's jinni), never a script in the plugin. For Lucio.
-- Not known yet: whether Snapmaker's screen has its own shut-down path, how long `poweroff` takes on
-  the U1 until it is safe to cut, and whether the U1's board stays powered after `poweroff`.
+- **Lucio, 2026-11-30:** Snapmaker's screen has no shut-down path of its own, and the U1's root
+  filesystem is read-only by default (the writable parts are `/oem` and `/userdata`, `u1-facts.md`);
+  a boot takes about 25 to 30 s. Whether the daemon and jinni will offer a host shutdown was not
+  answered yet.
+- Not known yet: how long `poweroff` takes on the U1 until it is safe to cut, and whether the U1's
+  board stays powered after `poweroff`.
 
 ## 6. Shape (proposed)
 
 Repo `Bespok3d/panda-pwr` (private while unreleased; public before the first release, see
 `CONTRIBUTING.md`). The plugin lives in `panda-pwr/` (manifest, `files/`,
 `doc/`, `tests/`), `scripts/check.sh` on `lib_bespok3d`, `CLAUDE.md`, `AGENTS.md`, `CONTRIBUTING.md`,
-`tests.yml`. A tag-triggered `release.yml` and `scripts/tag_version_guard.sh` come when the repo goes
-public (org secrets do not reach a private repo on GitHub's free plan, and the app cannot download a
-private repo's release assets). Licence: AGPL-3.0-or-later (Mauricio, 2026-11-24; nothing vendored).
+and the release setup copied from Bespok3d/panda-breath on 2026-12-02 (Mauricio's call): `pr-gate.yml`
+(the whole gate on every pull request), `pr-build.yml` and `pr-build-comment.yml` (a package to
+download for every pull request, never published), `release.yml` (b3-builder's managed release on a
+`plugin-panda-pwr-v<version>` tag, then the atom registered in the org's main index) and
+`scripts/tag_version_guard.sh`. The repo goes public for the first release (org secrets do not reach
+a private repo on GitHub's free plan, and the app cannot download a private repo's release assets). Licence: AGPL-3.0-or-later (Mauricio, 2026-11-24; nothing vendored).
 
 - **A supervised standard-library Python service** (`/usr/bin/python3`, no wheels), bound to
   127.0.0.1, port **8098** (read 2026-11-24: no published Bespok3d manifest or nginx location uses it;

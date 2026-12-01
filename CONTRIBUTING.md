@@ -52,8 +52,9 @@ manifest origin, workflow pinning, the em-dash guard, shellcheck). Fix the cause
 detector genuinely wrong about one line gets a justified `# gate-allow <metric>: <reason>`, never a
 mute. Check that shellcheck actually ran: where it is missing the summary still says all passed.
 
-CI runs `panda-pwr/tests/run.sh` (the tests alone) on every pull request and push as the `tests`
-check. That is not the whole gate: run `scripts/check.sh` yourself.
+CI runs the same gate on every pull request and on pushes to `dev` and `main` (`pr-gate.yml`), and
+builds the package for every pull request without publishing it (`pr-build.yml`): the pull request
+gets a comment with the link, and the `.b3` can be dragged onto the Bespok3d app to try it.
 
 ## 4. Run the service without a printer
 
@@ -104,12 +105,20 @@ put on a printer.
 
 ## 6. Release
 
-Not yet. The repo is private while the plugin is young, and a release needs it public: the app
-downloads `.b3` files from release assets, and on GitHub's free plan the org's signing secrets do not
-reach a private repo. When it goes public: add `.github/workflows/release.yml` (tag trigger only,
-actions pinned to commit SHAs) and `scripts/tag_version_guard.sh`, check that the org secrets
-`REGISTRY_SIGNING_KEY` and `MAIN_INDEX_TOKEN` include this repo, protect `plugin-*` tags with a
-ruleset, then release by pushing one tag, `plugin-panda-pwr-v<version>`, at a time.
+A release is published by pushing one tag, `plugin-panda-pwr-v<version>`, at a time, from `main`,
+after the version bump and its changelog entry are merged. `.github/workflows/release.yml` (the
+org's release shape, copied from Bespok3d/panda-breath) builds, tests, signs and releases the
+package, then registers it in the org's main index. `scripts/tag_version_guard.sh` refuses a tag
+whose version the manifest does not declare.
+
+A tag push publishes live. A draft or a prerelease is only for a version ending in `-pre` (for
+example `0.2.0-pre`), started by hand from the Actions tab with the tag, the plugin's name and the
+exact commit; b3-builder refuses a live release of a `-pre` version and a draft of any other.
+
+The release needs the repo public (the app downloads `.b3` files from release assets, and on
+GitHub's free plan the org's secrets do not reach a private repo), the secrets
+`REGISTRY_SIGNING_KEY` and `MAIN_INDEX_TOKEN` available to this repo, and the `plugin-*` tags
+protected by a ruleset.
 
 ## Signing off your work
 

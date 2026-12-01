@@ -49,6 +49,7 @@ em_dash_check \
     "$REPO_ROOT/AGENTS.md" \
     "$REPO_ROOT/CONTRIBUTING.md" \
     "$REPO_ROOT/DESIGN.md" \
+    "$REPO_ROOT/CHANGELOG_DEV.md" \
     "$REPO_ROOT/SECURITY.md" \
     "$REPO_ROOT/.github" \
     --suffix .conf \
