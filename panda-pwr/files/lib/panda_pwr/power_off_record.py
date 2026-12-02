@@ -3,8 +3,9 @@
 """The record of the latest power-off, kept in the plugin's data directory across reboots
 (DESIGN.md 5, steps 7 and 10): how it ended, why, and when the countdown was armed.
 
-`counting` means the countdown was armed and confirmed and nothing ended it yet: found at start
-beside a running countdown, it means a power cut interrupted the power-off. Times are wall-clock
+`counting` means the countdown is armed, or about to be (it is written before the arm is sent), and
+nothing ended it yet: found at start beside a running countdown on the same Panda PWR, it means a
+power cut interrupted the power-off. Times are wall-clock
 seconds, the only clock that means anything after a reboot. Written beside itself and renamed into
 place, so a cut while writing leaves the old record or the new one, never half of one.
 """
@@ -16,6 +17,9 @@ import os
 from dataclasses import asdict, dataclass
 from enum import Enum
 from pathlib import Path
+from typing import Any
+
+from panda_pwr.countdown_target import CountdownTarget
 
 
 class Outcome(Enum):
@@ -34,6 +38,8 @@ class PowerOffRecord:
     recorded_at: float
     armed_at: float | None = None
     delay_seconds: int | None = None
+    # The Panda PWR it was armed on; a power-off is resumed at start only on the same one.
+    target: CountdownTarget | None = None
 
 
 def save_record(path: Path | None, record: PowerOffRecord) -> None:
@@ -57,6 +63,7 @@ def load_record(path: Path | None) -> PowerOffRecord | None:
             recorded_at=float(fields["recorded_at"]),
             armed_at=optional_number(fields.get("armed_at")),
             delay_seconds=optional_whole(fields.get("delay_seconds")),
+            target=target_in(fields.get("target")),
         )
     except (OSError, ValueError, KeyError, TypeError):
         return None
@@ -68,3 +75,12 @@ def optional_number(value: object) -> float | None:
 
 def optional_whole(value: object) -> int | None:
     return int(value) if isinstance(value, int) else None
+
+
+def target_in(fields: Any) -> CountdownTarget | None:
+    if not isinstance(fields, dict):
+        return None
+    return CountdownTarget(
+        str(fields["address"]), str(fields["family"]), str(fields.get("identity", ""))
+    )
+

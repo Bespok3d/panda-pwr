@@ -22,6 +22,7 @@ from panda_pwr.power_off_record import Outcome, PowerOffRecord, save_record
 _log = logging.getLogger("bespok3d.panda_pwr")
 
 CANCELLED_AT_LAST = "The countdown was cancelled after all, so the printer stays on."
+STILL_OWED = "The countdown has to be cancelled."
 
 
 def record(context: SequenceContext, outcome: Outcome, reason: str) -> str:
@@ -39,15 +40,17 @@ def give_up(
 ) -> SequenceState:
     """Nothing is armed any more: record why, and watch for the next print."""
     unsaved = record(context, outcome, reason)
-    return replace(state, phase=Phase.WATCHING, deadline=None, note=reason + unsaved)
+    return replace(state, phase=Phase.WATCHING, deadline=None, note=reason + unsaved, target=None)
 
 
 def cancel_countdown(
     context: SequenceContext, state: SequenceState, reason: str,
-    outcome: Outcome = Outcome.CANCELLED,
+    outcome: Outcome = Outcome.CANCELLED, deadline: float | None = None,
 ) -> SequenceState:
     try:
-        cancel_and_confirm(context.monitor, context.timing.confirm_seconds)
+        cancel_and_confirm(
+            context.monitor, context.timing.confirm_seconds, state.target, deadline
+        )
     except CountdownRefusedError as refusal:
         return still_cancelling(state, reason, refusal)
     return give_up(context, state, reason, outcome)
@@ -64,10 +67,10 @@ def still_cancelling(
 
 
 def keep_cancelling(context: SequenceContext, state: SequenceState) -> SequenceState:
-    """One more try, each tick, until the Panda PWR's readings show the countdown stopped."""
+    """One more try, each tick, until the Panda PWR it was armed on shows the countdown stopped."""
     try:
-        cancel_and_confirm(context.monitor, context.timing.confirm_seconds)
+        cancel_and_confirm(context.monitor, context.timing.confirm_seconds, state.target)
     except CountdownRefusedError as refusal:
         _log.info("cancelling the countdown, not confirmed yet: %s", refusal)
-        return state
+        return still_cancelling(state, STILL_OWED, refusal)
     return give_up(context, state, CANCELLED_AT_LAST, Outcome.CANCELLED)

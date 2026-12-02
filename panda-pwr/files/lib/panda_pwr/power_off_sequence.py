@@ -89,16 +89,21 @@ class PowerOffSequence:
                 after = after_an_error(self.state(), failure)
             self._publish(after)
 
-    def shutdown(self, wait_seconds: float) -> None:
-        """Stop the loop and cancel a countdown it may have armed, before the monitor goes."""
+    def shutdown(self, budget_seconds: float) -> None:
+        """Stop the loop and cancel a countdown it may have armed, all within `budget_seconds`
+        from now: the wait for a tick in flight, every request and every confirmation share one
+        deadline. A cancel not confirmed in time leaves the record counting, for the start-up
+        check (Daniel's second review)."""
+        deadline = time.monotonic() + budget_seconds
         self.stop()
-        if not self._tick_lock.acquire(timeout=wait_seconds):
+        if not self._tick_lock.acquire(timeout=budget_seconds):
             _log.warning("the power-off step did not finish in time; its countdown is left running")
             return
         try:
             state = self.state()
             if state.phase in ARMED_PHASES:
-                self._publish(cancel_countdown(self.context, state, SERVICE_STOPPING))
+                reason = SERVICE_STOPPING
+                self._publish(cancel_countdown(self.context, state, reason, deadline=deadline))
         finally:
             self._tick_lock.release()
 

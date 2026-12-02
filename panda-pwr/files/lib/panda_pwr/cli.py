@@ -29,8 +29,10 @@ from panda_pwr.service_identity import SERVICE_NAME, SERVICE_VERSION
 _log = logging.getLogger("bespok3d.panda_pwr")
 
 LOOPBACK_ADDRESS = "127.0.0.1"
-# A tick to finish and a countdown to be cancelled and confirmed (PowerOffTiming), at most.
+# Everything a stop does for a countdown, end to end: the wait for a tick in flight, the requests
+# and the confirmations (power_off_sequence.py).
 POWER_OFF_STOP_SECONDS = 15.0
+STOP_SLACK_SECONDS = 2.0
 
 
 def build_argument_parser() -> argparse.ArgumentParser:
@@ -79,13 +81,19 @@ def power_off_sequence(
 
 def stop_on_termination(
     server: ThreadingHTTPServer, monitor: PwrMonitor, power_off: PowerOffSequence | None
-) -> None:
+) -> threading.Event:
+    """The U1's init script sends SIGTERM and does not wait; a restart starts the next process a
+    second later. So the web server goes first, freeing the port, then a countdown is cancelled
+    within its budget while the Panda PWR is still followed, then the monitor. The returned event
+    is set when that is done; `main` waits for it before the process ends."""
+    stopped = threading.Event()
+
     def stop_in_order() -> None:
-        # A countdown is cancelled while the Panda PWR can still be reached, before the monitor.
+        server.shutdown()
         if power_off is not None:
             power_off.shutdown(POWER_OFF_STOP_SECONDS)
         monitor.stop()
-        server.shutdown()
+        stopped.set()
 
     def request_stop(signal_number: int, frame: FrameType | None) -> None:
         _log.info("stopping on signal %d", signal_number)
@@ -93,6 +101,7 @@ def stop_on_termination(
 
     signal.signal(signal.SIGTERM, request_stop)
     signal.signal(signal.SIGINT, request_stop)
+    return stopped
 
 
 def main(arguments: list[str]) -> int:
@@ -110,7 +119,7 @@ def main(arguments: list[str]) -> int:
         monitor, options.settings, options.power_off_record, options.moonraker
     )
     server = build_server(options.bind, options.port, monitor, recorder, power_off)
-    stop_on_termination(server, monitor, power_off)
+    stopped = stop_on_termination(server, monitor, power_off)
     threading.Thread(target=monitor.run, name="panda-pwr-monitor", daemon=True).start()
     if power_off is not None:
         threading.Thread(target=power_off.run, name="panda-pwr-power-off", daemon=True).start()
@@ -122,5 +131,6 @@ def main(arguments: list[str]) -> int:
         server.server_close()
         if recorder is not None:
             recorder.flush()
+    stopped.wait(POWER_OFF_STOP_SECONDS + STOP_SLACK_SECONDS)
     _log.info("stopped")
     return 0

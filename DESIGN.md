@@ -325,8 +325,12 @@ offered on it** (the page says so).
 4. **A quiet moment, then flush** (replaces the host shutdown): right before arming, Klipper is idle
    (`idle_timeout.state` not `Printing`, `print_stats.state` not `printing` or `paused`), and the
    service calls `os.sync()` from its own process, so what is already written reaches the flash.
-   **Then the settings and the printer are read once more** (the flush can take a while; Daniel's
-   review): a print started meanwhile ends the power-off, anything not quiet holds it back. A
+   **Then an ARMING phase is published, with the Panda PWR it is for, before anything is sent**
+   (Daniel's second review). The next tick reads the settings and the printer afresh (the flush can
+   take a while): a print started meanwhile ends the power-off, anything not quiet goes back to the
+   cool-down. Then it checks the Panda PWR is still the same one, writes the record (a record that
+   cannot be written means nothing is armed), and only then sends the arm. From ARMING on, anything
+   that goes wrong, an error included, is handled as a countdown that may be armed. A
    write that starts after this (Moonraker's database, a log line) can still be cut, but a printer
    switched off by hand has the same exposure, and Lucio counts it usually safe (5.1).
 5. **Arm the PWR.** V2: `{"pwr_info":{"countdown_target_s":<delay>}}`, which alone starts it, even
@@ -343,8 +347,13 @@ offered on it** (the page says so).
 7. **Watch while it counts.** A new print, Klipper waking up, a heater given a target or above the
    threshold, Moonraker not answering, or Cancel on the page cancels it (step 8). **Told to stop**
    (an update, an uninstall, a daemon restart), the service cancels the countdown before it stops
-   following the Panda PWR, waiting at most 15 s; a cancel it cannot confirm leaves the record
-   counting, for step 9 at the next start (Daniel's review). The PWR cuts its main output when its count ends (measured: the relay
+   following the Panda PWR; the wait for a tick in flight, every request and every confirmation
+   share one 15 s deadline. A cancel it cannot confirm leaves the record counting, for step 9 at the
+   next start (Daniel's reviews). **Measured from the adapter (read 2026-12-02):** the U1's init
+   script stops a service with `start-stop-daemon -K`, which sends SIGTERM and does not wait, and a
+   restart starts the next process 1 s later. So the service frees its port first (the web server
+   stops before the cancel), and the process stays alive until the cancel is done. Whether the
+   init script should wait for the process (`--retry`) is a question for Lucio. The PWR cuts its main output when its count ends (measured: the relay
    clicks, `sw_power` 0, the countdown back to stopped) **with no client connected** (measured), so
    a service that dies during the count does not stop the cut: that is now the intended outcome, not
    a hazard. Next boot, the page shows the last power-off with its time and how it ended (kept in the
@@ -354,7 +363,11 @@ offered on it** (the page says so).
    `auto_poweroff=0`, confirmed by the flag at "0" (both measured by Daniel, as two requests; the
    stop alone leaves the flag at 1, which did nothing in the 90 s watched). Confirmed by readings,
    never by the count, and only from the connection the command went to (a reconnect or a new
-   address while waiting refuses the confirmation, as for a USB switch). **A cancel that cannot be
+   address while waiting refuses the confirmation, as for a USB switch), **and only on the Panda PWR
+   the countdown was armed on**: its address and model, and for a V2 the hash of its own uuid and MAC
+   (a stock V1 has no identity of its own). After an address change, another Panda PWR saying
+   "stopped" never clears what is owed to the first; the page says the countdown is still owed
+   there (Daniel's second review). **A cancel that cannot be
    confirmed, an arm that was not confirmed, or a record that could not be written after arming all
    move to a cancelling phase** that tries again every tick, whatever else happens, until the readings
    show the countdown stopped; the page says plainly the printer may still switch off (Daniel's
@@ -372,7 +385,10 @@ offered on it** (the page says so).
     from step 2 (the grace period, so the user sees "Finishing a power-off a power cut interrupted.
     Switching off in 4:12, Cancel"; the cool-down passes at once on a cold printer), with a fresh
     countdown. With no running countdown, the cut happened (or someone stopped it) and the printer
-    was switched on again on purpose: nothing is resumed.
+    was switched on again on purpose: nothing is resumed. Only a record armed on the same Panda PWR is
+    resumed. **A start-up cancel not confirmed by the end of the wait, or no reading at all while the
+    record says a power-off of ours may be counting, stays owed** in the cancelling phase rather than
+    being given up (Daniel's second review).
     **What this cannot fix:** when the restarted count is shorter than the boot until the service
     starts, the PWR cuts the U1 mid-boot before the service can cancel. Both models restart the
     countdown from its full length at power-up (measured on the V2 2026-11-28; Daniel's inference

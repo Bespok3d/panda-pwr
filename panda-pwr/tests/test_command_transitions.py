@@ -80,7 +80,7 @@ def test_stock_dispatch_cannot_cross_into_native_generation(tmp_path: Path) -> N
         pause.hold()
         original_send(controller, port, switched_on)
 
-    def record_post(address: PwrAddress, path: str, form: str) -> int:
+    def record_post(address: PwrAddress, path: str, form: str, timeout_seconds: float) -> int:
         firmware = monitor.snapshot().firmware
         family = None if firmware is None else firmware.family
         dispatches.append((monitor.follow_generation, family, path, form))

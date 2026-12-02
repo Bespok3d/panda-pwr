@@ -46,7 +46,7 @@ def recorded_outcome(rig: PowerOffRig) -> Outcome | None:
 
 def test_a_completed_print_arms_the_countdown_once_cool_and_idle(tmp_path: Path) -> None:
     with power_off_rig(tmp_path, pretend_v2(), PretendMoonraker(), turned_on()) as rig, patch(
-        "panda_pwr.power_off_steps.os.sync"
+        "panda_pwr.power_off_arming.os.sync"
     ) as flushed:
         counting_after_a_print(rig)
         assert rig.device.v2_pwr_info is not None

@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
 
+from panda_pwr.countdown_target import CountdownTarget
 from panda_pwr.monitor import PwrMonitor
 
 
@@ -22,15 +23,18 @@ class Phase(Enum):
     WATCHING = "watching"
     GRACE = "grace"
     COOLING = "cooling"
+    # Quiet and flushed: published before the arm is sent, so whatever happens from the first byte
+    # on (an error included) is handled as a countdown that may be armed (Daniel's second review).
+    ARMING = "arming"
     COUNTING = "counting"
     # A cancel of an armed, or possibly armed, countdown not confirmed yet: retried every tick until
     # the Panda PWR's readings show it stopped, whatever else happens (Daniel's review of 0.2.0).
     CANCELLING = "cancelling"
 
 
-CANCELLABLE_PHASES = frozenset({Phase.GRACE, Phase.COOLING, Phase.COUNTING})
+CANCELLABLE_PHASES = frozenset({Phase.GRACE, Phase.COOLING, Phase.ARMING, Phase.COUNTING})
 # Phases in which the Panda PWR may be counting down to a cut.
-ARMED_PHASES = frozenset({Phase.COUNTING, Phase.CANCELLING})
+ARMED_PHASES = frozenset({Phase.ARMING, Phase.COUNTING, Phase.CANCELLING})
 # Leaving one of these, the print state seen next is the start of a print's end (step 1).
 PRINTING_STATES = frozenset({"printing", "paused"})
 FAILED_STATES = frozenset({"cancelled", "error"})
@@ -48,6 +52,8 @@ class SequenceState:
     deadline: float | None = None
     # The last thing that happened, our sentence, for the page.
     note: str | None = None
+    # The Panda PWR the countdown is armed on, or about to be; None when nothing is armed.
+    target: CountdownTarget | None = None
 
 
 @dataclass(frozen=True)

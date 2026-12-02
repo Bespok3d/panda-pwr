@@ -82,7 +82,7 @@ def moonraker_lost(context: SequenceContext, state: SequenceState, why: str) -> 
 def end_without_cut(
     context: SequenceContext, state: SequenceState, reason: str, outcome: Outcome
 ) -> SequenceState:
-    if state.phase == Phase.COUNTING:
+    if state.phase in ARMED_PHASES:
         return cancel_countdown(context, state, reason)
     return give_up(context, state, reason, outcome)
 

@@ -11,15 +11,17 @@ from __future__ import annotations
 
 import hashlib
 
-from panda_pwr.device_http import get_json_object
+from panda_pwr.device_http import REQUEST_TIMEOUT_SECONDS, get_json_object
 from panda_pwr.settings import PwrAddress
 
 DEVICE_INFO_PATH = "/device-info"
 
 
-def v2_identity(address: PwrAddress) -> str | None:
+def v2_identity(
+    address: PwrAddress, timeout_seconds: float = REQUEST_TIMEOUT_SECONDS
+) -> str | None:
     """None when the V2 does not say who it is. Raises DeviceUnreachableError if nothing answers."""
-    device_info = get_json_object(address, DEVICE_INFO_PATH) or {}
+    device_info = get_json_object(address, DEVICE_INFO_PATH, timeout_seconds) or {}
     uuid, mac = str(device_info.get("uuid") or ""), str(device_info.get("mac") or "")
     if not uuid or not mac:
         return None

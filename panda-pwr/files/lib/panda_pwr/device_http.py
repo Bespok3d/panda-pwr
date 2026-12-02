@@ -35,17 +35,17 @@ class DeviceUnreachableError(Exception):
     """The Panda PWR did not answer at all. The message is ours, safe to show."""
 
 
-def get_json_object(address: PwrAddress, path: str) -> dict[str, Any] | None:
-    _, document = get_json_response(address, path)
+def get_json_object(
+    address: PwrAddress, path: str, timeout_seconds: float = REQUEST_TIMEOUT_SECONDS
+) -> dict[str, Any] | None:
+    _, document = get_json_response(address, path, timeout_seconds)
     return document
 
 
 def get_json_response(
-    address: PwrAddress, path: str
+    address: PwrAddress, path: str, timeout_seconds: float = REQUEST_TIMEOUT_SECONDS
 ) -> tuple[int, dict[str, Any] | None]:
-    connection = http.client.HTTPConnection(
-        address.host, address.port, timeout=REQUEST_TIMEOUT_SECONDS
-    )
+    connection = http.client.HTTPConnection(address.host, address.port, timeout=timeout_seconds)
     try:
         connection.request("GET", path, headers={"Accept": "application/json"})
         response = connection.getresponse()
@@ -60,11 +60,11 @@ def get_json_response(
     return status, json_object_in(body)
 
 
-def post_form(address: PwrAddress, path: str, form: str) -> int:
-    """POST a form to the Panda PWR and return the status code. Used only for a V1's USB port."""
-    connection = http.client.HTTPConnection(
-        address.host, address.port, timeout=REQUEST_TIMEOUT_SECONDS
-    )
+def post_form(
+    address: PwrAddress, path: str, form: str, timeout_seconds: float = REQUEST_TIMEOUT_SECONDS
+) -> int:
+    """POST a form to a stock V1 and return the status code: its USB port and its countdown."""
+    connection = http.client.HTTPConnection(address.host, address.port, timeout=timeout_seconds)
     try:
         connection.request(
             "POST", path, body=form, headers={"Content-Type": "application/x-www-form-urlencoded"}

@@ -27,6 +27,7 @@ PHASE_SUMMARIES = {
     Phase.WATCHING: "Watching for a print to end, to switch the printer off after it.",
     Phase.GRACE: "Switching the printer off after the print, unless you cancel.",
     Phase.COOLING: "Waiting for the heaters to cool and Klipper to be idle, then switching off.",
+    Phase.ARMING: "Arming the Panda PWR's countdown.",
     Phase.COUNTING: "The Panda PWR is counting down and will switch the printer off.",
     Phase.CANCELLING: (
         "Cancelling the countdown, not confirmed yet: the printer may still switch off."
