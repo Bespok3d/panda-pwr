@@ -22,8 +22,8 @@ milestone and with every claim marked measured, read or proposed, is `DESIGN.md`
 changing anything.
 
 **The hazard that shapes everything here: the Panda PWR powers the printer's own computer.**
-Cutting its main output while the printer runs kills Klipper, Moonraker and the Bespok3d daemon
-mid-write and can damage the printer's storage. So:
+Cutting its main output while the printer prints, heats or writes kills Klipper, Moonraker and the
+Bespok3d daemon mid-job and can spoil the print or a file being written. So:
 
 - Nothing in this repo ever asks the device to cut the main output, reset itself or wipe its energy
   count: on the V1 `power=0`, `factory=1`, `reset_usage=1`; on the V2 `sw_power` set to 0,
@@ -33,9 +33,12 @@ mid-write and can damage the printer's storage. So:
 - **The V2's first WebSocket message carries the user's Wi-Fi password in plain text** (and other
   credentials). The plugin keeps only the readings from it and drops the rest at once: never logged,
   stored, shown or served. A test holds this with fake secrets.
-- The only path to "off" is the opt-in power-off after a print in `DESIGN.md` section 5: the
-  device's own countdown is armed and verified first, the printer's OS is shut down cleanly, and the
-  device cuts mains after the host is down.
+- The only path to "off" is the opt-in power-off after a print in `DESIGN.md` section 5: never
+  while printing, heating or writing. After a print, at a quiet moment (no print, Klipper idle,
+  heaters cooled), the service flushes the disks, arms the device's own countdown and verifies it
+  from the device's readings; the device cuts mains when it ends. The U1 has no shutdown of its own
+  and is switched off at the mains anyway (Lucio, 2026-12-02), so the cut takes the place of that
+  switch. Countdown commands are built in one module only, and a test holds that.
 - Any doubt aborts toward "stay on". A printer left on costs cents; a cut during a write can cost
   the printer.
 

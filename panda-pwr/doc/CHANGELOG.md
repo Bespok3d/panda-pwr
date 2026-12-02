@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.2.0
+
+**Power off after print**, an experiment and off by default. When you turn it on in the plugin's
+settings, the Panda PWR switches the printer off after a print, the way you would switch it off
+yourself. The printer has no shutdown of its own, so this is how it is switched off anyway; the
+plugin only makes sure it happens at a quiet moment.
+
+- After a print completes (and, if you choose, after a cancelled or failed one), it waits a few
+  minutes with a Cancel button on the plugin's page. A new print in that time keeps the printer on.
+- Then it waits for every heater to cool below the temperature you set and for the printer to be
+  idle, writes everything pending to the printer's storage, and arms the Panda PWR's own countdown,
+  60 seconds by default. The Panda PWR switches the printer off when it ends.
+- The countdown is counted as armed or cancelled only once the Panda PWR's own readings show it. A
+  print starting, the printer moving, Moonraker not answering or a Cancel on the page all cancel
+  it. If anything is in doubt, the printer stays on, and the page says why.
+- The page shows the last power-off, how it ended and when.
+- While it is on, a countdown found running on the Panda PWR when the plugin starts is cancelled,
+  because the Panda PWR keeps a countdown through a power cut and would otherwise switch the printer
+  off again while it starts up. If that countdown was the plugin's own, the power-off starts over
+  from the waiting minutes.
+- After the Panda PWR has switched the printer off, a power cut in your home switches it on again:
+  both Panda PWR models turn their output back on when power returns.
+
+On a Panda PWR V2 and a V1 on BIQU's firmware. A V1 on DragonPWR has no countdown the plugin knows
+yet, and the page says so.
+
 ## 0.1.0
 
 The first release. It brings BIQU's Panda PWR smart power controller into your printer's web
