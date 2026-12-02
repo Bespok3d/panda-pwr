@@ -27,7 +27,9 @@ DragonPWR rerun on the final branch passed. **0.1.0 written (2026-12-01), channe
 U1 on 2026-11-30, milestone table 2 and 2b),
 and BIQU told that the plugin supports the community firmware (the email sent 2026-12-01). **Milestone 3 (0.2.0, section 5): written 2026-12-02, gate green, not committed or installed.**
 Lucio's answer (5.1): no host shutdown; the cut takes the place of the U1's own switch, at a quiet
-moment with the disks flushed. Channel `experiment`, off by default. Next: the first real cuts on
+moment with the disks flushed. Channel `experiment` (Mauricio confirmed, 2026-12-02: it moves the
+whole plugin off `testing` for now), off by default. From 2026-12-02, pull requests merge into
+`dev`, and `dev` into `main` for a release (CONTRIBUTING 3). Next: the first real cuts on
 Katana with nothing important on the output.
 
 ## 1. What it is

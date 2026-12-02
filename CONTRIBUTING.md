@@ -40,7 +40,9 @@ git submodule sync --recursive && git submodule update --init --recursive
 
 ## 3. Branch, change, gate
 
-Work happens on a branch, merged by pull request. Keep `panda-pwr/doc/README.md`,
+Work happens on a branch off `dev`, merged into `dev` by pull request. `dev` is where changes
+gather and are tried on printers; `main` holds what is released, and takes `dev` by pull request
+when a version is ready (Mauricio, 2026-12-02). Keep `panda-pwr/doc/README.md`,
 `panda-pwr/doc/CHANGELOG.md` and `DESIGN.md` current in the same change, and add a regression test.
 
 ```sh
@@ -106,10 +108,10 @@ put on a printer.
 ## 6. Release
 
 A release is published by pushing one tag, `plugin-panda-pwr-v<version>`, at a time, from `main`,
-after the version bump and its changelog entry are merged. `.github/workflows/release.yml` (the
-org's release shape, copied from Bespok3d/panda-breath) builds, tests, signs and releases the
-package, then registers it in the org's main index. `scripts/tag_version_guard.sh` refuses a tag
-whose version the manifest does not declare.
+after `dev` with the version bump and its changelog entry is merged into `main`.
+`.github/workflows/release.yml` (the org's release shape, copied from Bespok3d/panda-breath) builds,
+tests, signs and releases the package, then registers it in the org's main index.
+`scripts/tag_version_guard.sh` refuses a tag whose version the manifest does not declare.
 
 A tag push publishes live. A draft or a prerelease is only for a version ending in `-pre` (for
 example `0.2.0-pre`), started by hand from the Actions tab with the tag, the plugin's name and the
