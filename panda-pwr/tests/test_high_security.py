@@ -11,10 +11,17 @@ import time
 from pathlib import Path
 
 import pytest
-from fake_devices import FAKE_SECRETS, as_json, pretend_v2, v2_auth_status
+from fake_devices import (
+    FAKE_SECRETS,
+    as_json,
+    pretend_v2,
+    v2_auth_status,
+    v2_first_message,
+    v2_push,
+)
 from monitor_helpers import monitoring, settings_for, snapshot_when
 from panda_pwr.high_security import V2_AUTH_STATUS_PATH, v2_login_required
-from panda_pwr.monitor_state import ConnectionState
+from panda_pwr.monitor_state import ConnectionState, MonitorSnapshot
 from panda_pwr.page import render_status_page
 from panda_pwr.settings import PwrAddress
 from panda_pwr.status import status_document
@@ -44,13 +51,21 @@ def test_a_v2_with_high_security_on_says_so_and_never_opens_its_websocket(
 
 
 def test_a_v2_is_read_again_once_high_security_is_off(tmp_path: Path) -> None:
-    with running(pretend_v2(high_security_on=True)) as device, monitoring(
-        settings_for(tmp_path, f"127.0.0.1:{device.port}")
-    ) as monitor:
+    # The first message is a reading too (0.17 W), so READING alone came before the push about
+    # one run in twenty-five. The gap makes that every run; the wait is for the pushed reading.
+    first_then_push = [
+        ("text", v2_first_message()), ("sleep", 0.3), ("text", v2_push(230.5, 120.4))
+    ]
+    device = pretend_v2(first_then_push, high_security_on=True)
+    with running(device), monitoring(settings_for(tmp_path, f"127.0.0.1:{device.port}")) as monitor:
         snapshot_when(monitor, lambda seen: seen.state == ConnectionState.LOGIN_REQUIRED)
         device.answers[V2_AUTH_STATUS_PATH] = as_json(v2_auth_status(high_security_on=False))
-        snapshot = snapshot_when(monitor, lambda seen: seen.state == ConnectionState.READING)
-    assert snapshot.reading is not None and snapshot.reading.power_watts == 120.4
+        snapshot = snapshot_when(monitor, reads_the_push)
+    assert snapshot.state == ConnectionState.READING
+
+
+def reads_the_push(seen: MonitorSnapshot) -> bool:
+    return seen.reading is not None and seen.reading.power_watts == 120.4
 
 
 @pytest.mark.parametrize(
