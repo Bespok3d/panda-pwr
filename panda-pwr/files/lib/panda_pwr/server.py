@@ -6,8 +6,9 @@ Routes are matched against the path alone, exactly, with the query string discar
 Fluidd and Mainsail append cache-busting parameters, so a match against the raw request target
 404s in a way that looks like something else.
 
-The POST routes switch a USB port (`usb_routes.py`, since 0.0.4) and keep or forget a V2's
-High Security login (`v2_login_routes.py`, since 0.0.19). A POST body is read before anything else:
+The POST routes switch a USB port (`usb_routes.py`, since 0.0.4), keep or forget a V2's
+High Security login (`v2_login_routes.py`, since 0.0.19) and cancel a power-off under way
+(`power_off_routes.py`, since 0.2.0). A POST body is read before anything else:
 this server keeps connections alive, and a body left in the socket would be parsed as the start of
 the next request. It is held for the route (`posted_body`) and never logged.
 """
@@ -27,11 +28,12 @@ from panda_pwr.history_routes import HISTORY_GET_ROUTES
 from panda_pwr.monitor import PwrMonitor
 from panda_pwr.page import render_live_fragment, render_status_page
 from panda_pwr.page_assets import ASSET_ROUTES
+from panda_pwr.power_off_routes import POWER_OFF_POST_ROUTES
+from panda_pwr.power_off_sequence import PowerOffSequence
 from panda_pwr.service_identity import SERVICE_NAME, SERVICE_VERSION
-from panda_pwr.status import monitor_status_document
+from panda_pwr.service_status import service_status
 from panda_pwr.usb_routes import USB_GET_ROUTES, USB_POST_ROUTES
 from panda_pwr.v2_login_routes import V2_LOGIN_POST_ROUTES
-from panda_pwr.v2_login_setting import v2_login_summary
 
 _log = logging.getLogger("bespok3d.panda_pwr")
 
@@ -49,10 +51,12 @@ class PandaPwrServer(ThreadingHTTPServer):
         bind_address: tuple[str, int],
         monitor: PwrMonitor,
         recorder: HistoryRecorder | None = None,
+        power_off: PowerOffSequence | None = None,
     ) -> None:
         super().__init__(bind_address, PandaPwrRequestHandler)
         self.monitor = monitor
         self.recorder = recorder
+        self.power_off = power_off
 
 
 class PandaPwrRequestHandler(BaseHTTPRequestHandler):
@@ -93,12 +97,8 @@ class PandaPwrRequestHandler(BaseHTTPRequestHandler):
         self._respond(status, JSON_CONTENT_TYPE, json.dumps(payload).encode("utf-8"))
 
     def current_status(self) -> dict[str, Any]:
-        status = monitor_status_document(self.server.monitor)
-        recorder = self.server.recorder
-        if recorder is not None:
-            status["history"] = recorder.history_document_summary()
-        status["v2_login"] = v2_login_summary(self.server.monitor.login_files)
-        return status
+        server = self.server
+        return service_status(server.monitor, server.recorder, server.power_off)
 
     def respond_text(self, content_type: str, text: str) -> None:
         self._respond(HTTPStatus.OK, content_type, text.encode("utf-8"))
@@ -152,12 +152,20 @@ GET_ROUTES: dict[str, Route] = {
     "/live": serve_live_fragment,
 }
 
-POST_ROUTES: dict[str, Route] = {**USB_POST_ROUTES, **V2_LOGIN_POST_ROUTES}
+POST_ROUTES: dict[str, Route] = {
+    **USB_POST_ROUTES,
+    **V2_LOGIN_POST_ROUTES,
+    **POWER_OFF_POST_ROUTES,
+}
 
 
 def build_server(
-    bind_address: str, port: int, monitor: PwrMonitor, recorder: HistoryRecorder | None = None
+    bind_address: str,
+    port: int,
+    monitor: PwrMonitor,
+    recorder: HistoryRecorder | None = None,
+    power_off: PowerOffSequence | None = None,
 ) -> PandaPwrServer:
-    server = PandaPwrServer((bind_address, port), monitor, recorder)
+    server = PandaPwrServer((bind_address, port), monitor, recorder, power_off)
     server.daemon_threads = True
     return server

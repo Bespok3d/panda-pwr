@@ -105,18 +105,49 @@ table view below. Hover a chart, or focus it and use the arrow keys, to read a v
 
 The history stays on the printer if you uninstall the plugin.
 
-## What is coming
+## Power off after print (an experiment, off by default)
 
-1. Switching the printer off at the wall after a print has finished and cooled down, if you turn it
-   on.
+Turn on **Power off after print** in the plugin's settings, and the Panda PWR switches the printer
+off after a print, the way you would switch it off yourself: the printer has no shutdown of its
+own, so that is how it is switched off anyway. The plugin's part is choosing a quiet moment:
+
+1. A print completes. With **Also after a cancelled or failed print** on, those count too.
+2. The plugin waits the **Minutes before switching off** (5 by default). Its page shows the time
+   left and a **Cancel** button. A new print keeps the printer on.
+3. It waits until every heater is below **Cool below** (50 C by default), no heater is set to heat,
+   and the printer is idle.
+   If that takes more than 30 minutes, the printer stays on.
+4. It writes everything pending to the printer's storage and arms the Panda PWR's own countdown,
+   **Countdown on the Panda PWR** seconds (60 by default). The Panda PWR switches the printer off
+   when it ends. A print starting, the printer moving or heating, Moonraker not answering, the plugin
+   being stopped or a Cancel on the page until then cancels it.
+
+Every step is checked against what the Panda PWR and Moonraker report; if anything is in doubt, the
+printer stays on and the page says why. The page also shows how the last power-off ended.
+
+Good to know about it:
+
+- It works with a Panda PWR V2 and a V1 on BIQU's firmware. A V1 on DragonPWR has no countdown the
+  plugin knows yet.
+- While it is on, a countdown found running on the Panda PWR when the plugin starts is cancelled,
+  one you set on the Panda PWR's own page included. The Panda PWR keeps a countdown through a power
+  cut, and would otherwise switch the printer off again while it starts up. If it was the plugin's
+  own countdown, the power-off starts over from the waiting minutes.
+- After the Panda PWR has switched the printer off, a power cut in your home switches it on again:
+  both models turn their output back on when the power returns.
+- Keep the countdown longer than your printer takes to start up, for the same reason.
+- Once the countdown is armed, it runs on the Panda PWR. If the plugin loses contact with it in that
+  last minute (the Wi-Fi drops, the printer hangs), nothing can cancel it, and it still switches the
+  printer off when it ends, even if a print was started from the screen meanwhile. Keep the
+  countdown short for that reason, and start a new print once the power-off has finished or been
+  cancelled.
 
 ## Your printer's power is never cut while it runs
 
-The Panda PWR feeds the printer's own computer. Cutting its power while it runs can damage what the
-printer is writing to its storage. So this plugin never offers an "off" button for the printer's
-power, in Fluidd, in a macro or on its own page. The only way it will ever switch the printer off is
-the after-print option above: the printer shuts down cleanly first, and the Panda PWR cuts the power
-afterwards. If anything about that is in doubt, the printer stays on.
+The Panda PWR feeds the printer's own computer. So this plugin never offers an "off" button for the
+printer's power, in Fluidd, in a macro or on its own page. The only way it ever switches the printer
+off is the power off after print above, and only at a quiet moment: never while the printer prints,
+heats or moves.
 
 ## Good to know
 

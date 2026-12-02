@@ -50,6 +50,11 @@ class PretendPwr:
     # A V2's state as its commands change it; when set, each command is answered with the whole
     # `pwr_info`, as the real V2 does (measured 2026-11-26). None: commands go unanswered.
     v2_pwr_info: dict[str, object] | None = None
+    # Applies one command's partial `pwr_info` to `v2_pwr_info`, as the V2 does (its countdown,
+    # fake_devices.py). None: the change is copied in as it is.
+    apply_command: Callable[[dict[str, object], dict[str, object]], None] | None = None
+    # False: a V2 command is applied but its answer never sent, as when the answer is lost.
+    answers_commands: bool = True
     # Called for each POST with (path, form body); a stock V1 changes its answers here.
     on_post: Callable[[PretendPwr, str, str], None] | None = None
     # Called for every request with (method, path, headers, body); an answer replaces the usual one.
@@ -122,7 +127,13 @@ class PretendHandler(socketserver.StreamRequestHandler):
             command_text = unwrapped
         if device.v2_pwr_info is None:
             return
-        device.v2_pwr_info.update(json.loads(command_text).get("pwr_info", {}))
+        change = json.loads(command_text).get("pwr_info", {})
+        if device.apply_command is None:
+            device.v2_pwr_info.update(change)
+        else:
+            device.apply_command(device.v2_pwr_info, change)
+        if not device.answers_commands:
+            return
         self.wfile.write(server_frame(0x1, json.dumps({"pwr_info": device.v2_pwr_info}).encode()))
 
     def speak_websocket(self, device: PretendPwr, key: str) -> None:

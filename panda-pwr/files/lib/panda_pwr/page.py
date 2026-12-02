@@ -13,6 +13,7 @@ from __future__ import annotations
 from html import escape
 from typing import Any
 
+from panda_pwr.page_power_off import power_off_section
 from panda_pwr.page_style import PAGE_STYLE
 from panda_pwr.page_template import HISTORY_TEMPLATE, PAGE_TEMPLATE
 from panda_pwr.page_v2_login import v2_login_section
@@ -45,6 +46,7 @@ def render_live_fragment(status: dict[str, Any]) -> str:
             device_paragraph(status),
             native_token_warning(status),
             readings_section(status.get("reading")),
+            power_off_section(status),
         )
     )
 

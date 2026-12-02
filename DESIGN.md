@@ -25,8 +25,12 @@ DragonPWR rerun on the final branch passed. **0.1.0 written (2026-12-01), channe
 (PR #1, approved and merged 2026-11-30)
 (the USB switch refused while printing and pruning by days were both seen on the
 U1 on 2026-11-30, milestone table 2 and 2b),
-and BIQU told that the plugin supports the community firmware (the email sent 2026-12-01). **Milestone 3 (0.2.0, section 5):** the checks are done and nothing is coded;
-it waits on Lucio's answer on a host shutdown (the U1 boots in about 25 to 30 s, his estimate).
+and BIQU told that the plugin supports the community firmware (the email sent 2026-12-01). **Milestone 3 (0.2.0, section 5): written 2026-12-02, gate green, not committed or installed.**
+Lucio's answer (5.1): no host shutdown; the cut takes the place of the U1's own switch, at a quiet
+moment with the disks flushed. Channel `experiment` (Mauricio confirmed, 2026-12-02: it moves the
+whole plugin off `testing` for now), off by default. From 2026-12-02, pull requests merge into
+`dev`, and `dev` into `main` for a release (CONTRIBUTING 3). Next: the first real cuts on
+Katana with nothing important on the output.
 
 ## 1. What it is
 
@@ -57,8 +61,10 @@ runs kills Klipper, Moonraker and the Bespok3d daemon mid-write and risks the U1
 
 - The main output is **never** registered as a Moonraker power device and **never** has an "off"
   button, in Fluidd, in a macro or on our page.
-- The only path to "off" is story 3: the PWR's own countdown is armed first, verified, and only then
-  is the U1's operating system shut down cleanly; the PWR cuts mains after the host is already down.
+- The only path to "off" is story 3 (section 5): after a print, at a quiet moment (no print, no
+  Klipper activity, heaters cooled, the disks flushed), the PWR's own countdown is armed, verified
+  from its readings, and the PWR cuts mains when it ends. The U1 has no shutdown of its own and is
+  switched off at the mains anyway (5.1, Lucio, 2026-12-02); the cut takes the place of that switch.
 - Any doubt aborts toward "stay on". A printer left on overnight costs a few cents; a cut during a
   write can cost the printer.
 
@@ -265,7 +271,7 @@ resolve on the U1.** The U1's system Python runs a standard-library WebSocket cl
 | 1 | The page shows live readings (story 1) as the PWR pushes them; "PWR not reachable" and a stale reading said plainly | The V2's WebSocket from the printer's network; a stock V1 over HTTP | **Written as 0.0.2 (2026-11-26), gate green. Installed on Mauricio's U1 the same evening and reading his V2 (measured, his screenshot):** "Reading the Panda PWR.", the V2 found as "Panda PWR V2, BIQU firmware V1.0.0", 233.1 V, 0.003 A, 0.2 W (the meter's floor, nothing on its output), 0.000 kWh, printer power, USB-A and USB-C on. **With a load** (his pen plotter, idle): 230.6 V, 0.082 A, 5.7 W, so the readings follow a load. **Off mains** (load off, the V2 unplugged): after 55 s the page showed "These readings are 55 seconds old: not current." but still "Reading the Panda PWR." at the top, because the connection stays open when the V2 loses power and was only given up after 60 s of silence. **0.0.3** says at the top that the readings stopped, and gives up after 30 s (the stale limit), with a test for each. **0.0.3 on his U1, 2026-11-26 (his screenshots):** reading the V2 at 231.6 V; then off mains, at 37 s: "The Panda PWR is not reachable. Trying again.", "did not answer within 5 seconds", and "These readings are 37 seconds old: not current." The summary box stays green in that state; colouring it by state is a small polish for the next version. The readings coming back when the V2 returns was not reported. The firmware is recognized first (section 10). V2: one long-lived connection to `/ws`; from every message only `pwr_info` and `settings.fw_version` are kept, the rest dropped at once; the pushes taken; after 60 s of silence the connection is opened again (the dump on connect brings a fresh reading). Stock V1: `GET /update_ele_data` every 5 s. A reading older than 30 s is shown as stale; after a failure the next try waits 2, 4, 8 s and so on up to 60 s (**15 s from 0.0.13**: at 60 s a V1 back on the network was read again only 55 s later, Daniel's check, 2026-11-27); **measured on his V1 with 0.0.13, 2026-11-27: fresh readings 14.1 s after the V1 answered HTTP again** after a 224 s outage, the same process throughout, and `/metrics` without the energy counter in every answer). Read-only: nothing is sent but WebSocket control frames (a pong, a close). Community firmware: recognized, named, not read. `/status` serves the same as the page, as JSON. **On a stock V1 (Daniel, 2026-11-27, 0.0.9, read-only): recognized and read correctly** (section 3.1); losing it and a changing load not tested. **Passed on the V2** (his U1, 2026-11-26): the readings came back by themselves when the V2 returned (his screenshots: at 170 s off mains "could not be reached (OSError)", then reading again at 231.8 V). Polish for the next version: the summary box coloured by state, and the OSError sentence naming the cause (no route to the host, most likely) instead of the exception's class. **V1 passed** (Daniel, 0.0.10, 2026-11-27: losing the V1 and its return, 12 of 12; section 3.1). **DragonPWR read from 0.0.14** (`dragonpwr.py`: `GET /api/v2/state` every 5 s, only a `product` of `dragonpwr`, its `version` kept, read only on the V1 build by its capabilities; missing values stay missing; tested against a pretend DragonPWR and smoke-run against Daniel's simulator in every meter mode and the V2 profile, 2026-11-27; verified on real DragonPWR V1 hardware by Daniel, 2026-11-29 and 2026-11-30) **0.0.15 (2026-11-28): a quiet V2 told from a lost one.** Measured that day on his idle V2 (nothing on its output): it pushes only on a change, quiet for up to 56 s (13 spells over 30 s in 20 minutes), so 0.0.14 reconnected every few minutes for nothing (17 times in 70 minutes in his log); it ignores a WebSocket ping and resets the connection on a second one; with TCP keepalive (10 s idle, a probe every 5 s, 3 misses) a quiet connection held 20 minutes and an unplugged V2 was noticed 25 s after its last message. 0.0.15: keepalive on the V2 socket (`tcp_keepalive.py`); freshness kept apart from liveness (Daniel, 2026-11-28; `freshness.py`): a V2 reading current for 120 s, a polled one for 30 s, `/status` with `connection_live` and the reading's `stale_after_seconds`; the silence backstop at 120 s; a log line when reading starts on each connection; a test that nothing sends a ping. Five new tests proved failing on 0.0.14's code. **On his U1 (2026-11-28, his screenshots and log):** no reconnect logged from the start of 0.0.15 at 22:39 UTC to his check (0.0.14 had one every 1 to 7 minutes); unplugged, the page said not reachable after about 25 s; plugged back, reading again after about 14 s. **Found there:** the unreachable page showed the lost V2's last values with no word that they were old, because they were still fresh by age; `/metrics` would have published them as up for 2 minutes. Fixed in a second commit of 0.0.15 (the first was already committed; the version not yet released): a V2's reading is current only while its connection is alive (`reading_is_current`, the reading's `current` in `/status`, the page and `/metrics` on it); a polled reading as before. Four more tests, proved failing on the first build. **The fixed build on his U1 (2026-11-29): unplugged, "not reachable" with "These readings are 38 seconds old: not current." Passed** |
 | 2 | USB port as a Moonraker power device (story 2), `locked_while_printing: True` | Moonraker's `http` power type on the U1 | **Written as 0.0.4 (2026-11-26); installed on his U1 the same evening (measured, his paste): Moonraker refused both devices, "Option 'response_template' encountered the following error while parsing: expected token ':', got '}'", and `/machine/device_power/devices` listed none.** Moonraker's templates write an expression in single braces (its docs' examples end in `{resp["state"]}`); the fragment had `{{ ... }}`. **0.0.5** writes it Moonraker's way, with a test that fails on the old fragment; the templates also rendered in the VM under Jinja2 with `{` `}` as expression delimiters (Moonraker's exact settings are inferred from its docs, not read from its source). Nothing was switched by 0.0.4. Two devices whatever the model (Mauricio's choice): `panda_pwr_usb_a` and `panda_pwr_usb_c`, both `type: http` against the service on 127.0.0.1:8098 (`GET /usb-a`, `POST /usb-a/on` and `/off`, the same for `usb-c`), `locked_while_printing: True` (the state answered from the snapshot, the device is not asked). V2: the command goes over the open WebSocket as a partial `pwr_info` (`sw_usba` or `sw_usbc`, the form its own page sends); V1: `POST /set` with `usb=0|1` as a form, then one read. For stock firmware, a switch counts only when a reading shows the new state within 5 s; otherwise 504 and Moonraker shows an error. Native switching uses serialized direct confirmation with identity checks, and uncertain outcomes return 502. On a V1, `usb_c` answers 409 (no such port). Through nginx the POSTs are guarded by Moonraker's `/access/user`. All commands are built in `usb_ports.py` from closed tables with no entry for the main output. **Not measured:** whether the V2 takes a command from a non-browser client (its page's form, so expected), whether a stock V1's `/set` wants this content type, and Moonraker's `http` type on the U1's Moonraker. **0.0.5 on his U1 (measured, his paste):** both devices loaded, `status` on for both, `locked_while_printing` true; Moonraker warned "Unparsed config option 'poll_interval: 10'", so the U1's Moonraker predates that option. **0.0.6** drops it, with a test; a switch made on the V2 itself then shows in Fluidd only when Moonraker next asks. **0.0.5 switching from Fluidd (measured, his screenshots and Moonraker's log):** "Error Setting Device Status: panda_pwr_usb_c to off" (and `usb_a`); the log shows the U1's Moonraker HTTP client (Tornado) refusing the request before sending it, "Body must not be None for method POST". Nothing reached the service, nothing was switched. **0.0.7** sends a small JSON body (`{"command": "off"}`, ignored by the service), with a test that fails without it; the template rendered under Jinja2 with single-brace delimiters in the VM. **0.0.7 on his U1 with his V2 (measured, his word, 2026-11-26): both ports switched on and off from Fluidd**, "with a small delay". **Measured the same evening on the U1 (curl to the service on loopback): a switch confirmed in 1.3 s (USB-C off) and 1.6 s (USB-C on)**, the time until the V2's reading showed the new state; Fluidd adds Moonraker's round trip on top. **A V1 passed** (Daniel, 0.0.10, 2026-11-27: 12 of 12, 16 switches; section 3.1). **DragonPWR: native USB-A integrated in 0.0.20** with an optional plain-text platform setting, explicit web mode, and session-bound confirmation. Missing device or boot identity permits readings but not switching. **Integrated hardware acceptance (Daniel, 2026-11-30):** eight physically witnessed USB transitions, two expected authentication refusals, no replay or fallback, median confirmation latency 144.233 ms, automatic recovery after reboot with token retention, and successful restoration of web mode after token revocation. Transient stale/unreachable presentation during reboot was not captured and remains deferred. No unintended mains commands. **Switching refused while printing, seen on his U1 (2026-11-30, 0.0.19, a print running, `print_stats` state `printing`, his pastes):** Fluidd greys both switches out; asked directly, Moonraker answers 400 "Unable to change power for panda_pwr_usb_a while printing" to `action=off` (10:41:03 UTC, from `power.py` `process_request`), so nothing reaches the service. A request for the state a port is already in is answered with that state before the lock is looked at, so only the other state tests the lock. **Passed when seen:** both V2 ports switched from Fluidd, switching refused while printing; a V1 by Daniel |
 | 2b | Story 5: readings kept for a chosen number of days, charts and gauges on the page, a JSON API (section 12) | Storage on the U1 without wearing its flash | **After milestone 2, before 3** (his order, 2026-11-26); numbered 2b so the references to milestone 3 stay right. In two steps (his choice): **0.0.8**: storage, retention, `/history` JSON and `/metrics` Prometheus. **Measured on his U1 the same evening (his pastes):** `/metrics` and `/history` answered through nginx; the database file's time moved from 21:19:31 to 21:24:44, one burst in about 5 minutes; the rows were labelled 44 s late (the period started at now minus a day, mid-minute), fixed in 0.0.9 with a test. **0.0.9**: the page draws the history (power, voltage, current as average lines with a lowest-to-highest band; energy used per step as columns; periods 1 h, 6 h, 24 h, 7 days; hover and arrow-key tooltips; a table view; tiles for energy used, average and highest power), the live readings as tiles refreshed in place from `/live` every 5 s; scripts in `assets/`, served by a fixed list of names; drawn with SVG and no library; checked in a headless browser against seeded pretend data, light and dark, no console errors. **Installed on his U1 the same evening and working (his screenshot, dark mode): the live tiles, the period buttons, the energy and power tiles, the power and voltage charts from the rows kept since 0.0.8.** **Daniel's V1 check of 0.0.9 (2026-11-27) found three defects, fixed in 0.0.10 with a test each (F01 and F02 proved failing on 0.0.9's code):** F01, `/history` raised `ValueError` from `Path.as_uri()` once the database existed when the path was relative (by hand only; the printer's path is absolute): the path is now resolved. F02, a restart within a minute replaced that minute's stored row (8 readings became 1, `INSERT OR REPLACE`): a stored minute is now combined with the new part, on disk and in the rows served from memory. F03, the V1's unconfirmed energy unit was not said in the history: `/history` now carries `energy_unit_confirmed` and the page says it on the tile, chart, tooltip and table. **0.0.10 installed on his U1 (2026-11-27). A night of his Bambu P1S on the V2 (measured, his `/history` pull, 2026-11-26 22:14 to 11:40 Berlin time): 807 one-minute rows, no gap, idle at 9.0 W, the counter's 0.0090 kWh an hour matching the integrated power.** The V2's counter steps 0.000215 kWh, so one-minute energy columns are jagged on a small load (a polish idea, not decided). **A P1S Benchy on the V2 (measured 2026-11-27, his `/history` pull):** while printing, the rows' average power integrated to 43.0 Wh where the V2's counter rose 60.4 Wh (12:02 to 12:37 Berlin time), 29% low; on steady loads they agree. Cause not known (the pushes are not evenly spaced, or the V2's `power` is smoothed differently from its count). **0.0.11** takes average power from the counter (`average_power.py`): energy over time, over the 15 minutes around a step shorter than that (Mauricio's choice), a minute after a gap left out, the readings kept for the band; a V1 keeps the readings' average while its unit is not confirmed. Current's average had the same bias; 0.0.12 fixes it. **0.0.13:** `/metrics` leaves out the energy counter while its unit is not confirmed (a V1), Daniel's finding. **0.0.13 on his U1 (2026-11-27, 21:50 Berlin time, his screenshots and paste):** health 0.0.13; on the V2 `/metrics` still carries `panda_pwr_energy_kwh_total` (unit confirmed), `panda_pwr_switch_on{output="printer"} 0` (the output left off by the countdown checks); the 24-hour charts as before. A wrong address showed "not on the network right now (no route to it)" at once and the right one read again quickly, but a settings change most likely restarts the service, so this does not show the 15 s cap; that waits for the V2 off mains for a few minutes. **0.0.14:** missing values (DragonPWR) kept missing through the minute rows, each spread with its own count (Daniel's advice), the history file's layout 2 with a one-time upgrade at service start, every row kept and a copy of the old file beside it (`history_schema.py`), `/history` nulls, `/metrics` leaving them out, the charts leaving a gap; the page checked in a headless browser against Daniel's simulator with seeded rows, light and dark, no console errors. **0.0.14 on his U1 (2026-11-27, about 22:55 Berlin time, his screenshots and pastes):** the history file upgraded at start, layout 2 with 1480 rows, the copy `history.sqlite3.before-0.0.14` layout 0 with the same 1480; the 24-hour and 7-day charts as before (the Benchy, both 920 W spikes), `/metrics` unchanged on the V2. The upgraded file is twice the size (434 kB against 213 kB): the dropped old table's pages are left free inside it and reused by later rows, not returned (no VACUUM, to spare the flash). **Pruning by days seen on his U1 (2026-11-30, on 0.0.19, `HISTORY_DAYS` 2 since 2026-11-29, his pastes):** the live file held 2861 rows, oldest 2026-11-28 07:29 UTC, newest 2026-11-30 08:15 UTC; the 51 rows past the two-day cutoff are the hour the prune waits between runs (last run about 07:29 UTC). Against his copy of 2026-11-29 23:01 Berlin time (4393 rows, 2026-11-26 21:14 to 2026-11-29 22:58 UTC): the 2055 rows before 2026-11-28 07:29 UTC were dropped and the live file still holds all 2338 rows of the overlapping window, so nothing newer than the cutoff was lost. |
-| 3 | Safe power-off after a print (story 3), off by default | The whole hazard of section 2, on hardware, many times | Not started. **Checks done 2026-11-27:** the V2's countdown measured (3.2); Moonraker cannot shut the U1 down (5.1), so the host shutdown is a daemon and jinni question for Lucio; section 5 rewritten |
+| 3 | Safe power-off after a print (story 3), off by default | The whole hazard of section 2, on hardware, many times | **Written as 0.2.0 (2026-12-02), gate green, not committed or installed.** Checks done 2026-11-27: the V2's countdown measured (3.2); Moonraker cannot shut the U1 down (5.1). Lucio, 2026-12-02: no host shutdown, cutting is usually safe on the read-only system; section 5 rewritten around a quiet moment (step 4). Modules: `countdown_reading.py`, `countdown_commands.py` (the only builder of countdown commands, a test holds it), `countdown_control.py`, `device_commands.py` (shared with the USB switch), `moonraker_reads.py`, `power_off_*.py`, `page_power_off.py`, `assets/after_print.js`; route `POST /after-print/cancel` (no route path says "power", an older test). Klipper busy holds the arming back instead of ending the grace period (end-of-print macros keep it busy for a moment). 40 new tests against a pretend V2, V1 and Moonraker; the timing ones 20 times over, 520 of 520. **Not yet seen on hardware.** |
 | Later | Energy per print (meter at start and at end, kept with the print's name); a Fluidd tile; the ideas in section 4.1 | | |
 
 Milestone 3 is the only one with risk; it gets its own checks (section 9) and a long `experiment`
@@ -293,77 +299,118 @@ order; **1 and 2 first, after 0.2.0** (his agreement).
    ships on B3, or Home Assistant.
 6. **More than one Panda PWR.** A second one (a filament dryer, say) read on the same page.
 
-## 5. Safe power-off after a print (milestone 3), step by step (proposed)
+## 5. Safe power-off after a print (milestone 3), step by step
 
-Steps 4 to 7 rewritten on 2026-11-27 from the V2's countdown measured that evening (3.2) and the U1's
-Moonraker read the same evening (5.1). The V1's calls (3.1) are given beside the V2's; the V1's
-countdown is not measured yet.
+Rewritten on 2026-12-02 (Mauricio's yes) after Lucio's answer (5.1): there is no host shutdown on the
+U1 and none is coming, and switching the U1 off at the mains is how it is switched off today. So the
+PWR's cut takes the place of the user's own switch, and the care moves from "shut the OS down
+first" to "cut only at a quiet moment". Steps 1 to 3 and 8 to 11 are as before. The V1's calls (3.1)
+are given beside the V2's. **DragonPWR has no countdown this plugin knows, so the power-off is not
+offered on it** (the page says so).
 
 1. **Only a transition the service saw itself counts.** `print_stats.state` going from `printing` to
    `complete` (and, if the user opted in, to `cancelled` or `error`) while the service was running and
    watching. On the U1 `complete` and `cancelled` stay latched until someone dismisses them on the
    screen (measured for Print Scheduler), so a service that starts up into `complete` (after an update,
    a reinstall, a reboot) must **not** act on it.
-2. **Grace period** (setting, default 5 minutes): the page shows "Switching off in 4:12, Cancel". Any
-   new print, any Klipper activity (`idle_timeout.state` = `Printing`), or Cancel aborts.
-3. **Cool-down**: every heater (all extruders and the bed) below a threshold (setting, default 50 C),
-   so the hotend fans can stop without heat creep. Wait, with a cap; past the cap, give up and stay on.
-4. **Arm the PWR.** V2: `{"pwr_info":{"countdown_target_s":<delay>}}`, which alone starts it, even
+2. **Grace period** (setting, default 5 minutes): the page shows the time left and Cancel. A new
+   print or Cancel aborts. Klipper activity (`idle_timeout.state` = `Printing`) does not: end-of-print
+   macros keep it busy for a moment, so it holds the arming back instead (step 4).
+3. **Cool-down**: every heater Moonraker lists (`heaters.available_heaters`: the extruders and the bed)
+   below a threshold (setting, default 50 C) **and with no target set**, so the hotend fans can stop
+   without heat creep. Wait, with a cap (30 minutes); past the cap, give up and stay on. **Read
+   closed** (Daniel's review, 2026-12-02): no heater list, a print or Klipper state not in Klipper's
+   own lists, or a temperature or target that is not a finite number counts as Moonraker not
+   answering, never as cool or idle.
+4. **A quiet moment, then flush** (replaces the host shutdown): right before arming, Klipper is idle
+   (`idle_timeout.state` not `Printing`, `print_stats.state` not `printing` or `paused`), and the
+   service calls `os.sync()` from its own process, so what is already written reaches the flash.
+   **Then an ARMING phase is published, with the Panda PWR it is for, before anything is sent**
+   (Daniel's second review). The next tick reads the settings and the printer afresh (the flush can
+   take a while): a print started meanwhile ends the power-off, anything not quiet goes back to the
+   cool-down. Then it checks the Panda PWR is still the same one, writes the record (a record that
+   cannot be written means nothing is armed), and only then sends the arm. From ARMING on, anything
+   that goes wrong, an error included, is handled as a countdown that may be armed. A
+   write that starts after this (Moonraker's database, a log line) can still be cut, but a printer
+   switched off by hand has the same exposure, and Lucio counts it usually safe (5.1).
+5. **Arm the PWR.** V2: `{"pwr_info":{"countdown_target_s":<delay>}}`, which alone starts it, even
    when the value equals the stored one (measured). V1: `POST /set` with
-   `countdown_val=<delay>&countdown_ctl=1&auto_poweroff=1` (read, not measured). Delay a setting,
-   default 120, at least 60 (the V2's page never sends less; below that not measured), and longer than
-   the U1 takes to shut down (not measured yet). The V2's count runs about 1.25 times slower than the
-   clock (measured), which only adds margin; the plugin never relies on the count's timing.
-5. **Verify** from the device's own readings, within 5 s: V2 `countdown_config` 1, `sw_auto_power_off`
-   1 (it followed 2 s after the start, measured), `countdown_current_s` at most the delay and falling
-   on the next push (pushes come every 2 s while counting); V1 from `GET /update_ele_data`,
-   `countdown_state` 1, `auto_poweroff` "1", `countdown` falling (measured by Daniel; polled, so
-   allow two polls).
-   If not: cancel (step 8), record why, stay on.
-6. **Shut the printer's OS down. Not through Moonraker on the U1** (5.1): it needs a host shutdown
-   offered by the Bespok3d daemon and the U1's jinni, a question for Lucio. If the request fails or is
-   refused, **cancel at once** (step 8) so the PWR does not cut a running host, and record why.
-7. The PWR cuts its main output when its count ends (measured: the relay clicks, `sw_power` 0, and the
-   countdown goes back to stopped with its count reset to the delay), **with no client connected**
-   (measured). Next boot, the page shows the last power-off with its time and the reason it happened
-   (kept in a declared `data` directory).
+   `countdown_val=<delay>&countdown_ctl=1&auto_poweroff=1` (measured by Daniel). Delay a setting,
+   **default 60**, at least 60 (the V2's page never sends less; below that not measured), at most 600.
+   No OS shutdown has to fit inside it any more; it only has to outlast the U1's boot until the
+   service starts (step 10). The V2's count runs about 1.25 times slower than the clock (measured),
+   which only adds margin; the plugin never relies on the count's timing.
+6. **Verify** from the device's own readings, within 10 s: V2 `countdown_config` 1 and
+   `sw_auto_power_off` 1 (it followed 2 s after the start, measured), `countdown_current_s` at most
+   the delay; V1 `countdown_state` 1 and `auto_poweroff` "1" (polled, so allow two polls). If not:
+   cancel (step 8), record why, stay on.
+7. **Watch while it counts.** A new print, Klipper waking up, a heater given a target or above the
+   threshold, Moonraker not answering, or Cancel on the page cancels it (step 8). **Told to stop**
+   (an update, an uninstall, a daemon restart), the service cancels the countdown before it stops
+   following the Panda PWR; the wait for a tick in flight, every request and every confirmation
+   share one 15 s deadline. A cancel it cannot confirm leaves the record counting, for step 9 at the
+   next start (Daniel's reviews). **Measured from the adapter (read 2026-12-02):** the U1's init
+   script stops a service with `start-stop-daemon -K`, which sends SIGTERM and does not wait, and a
+   restart starts the next process 1 s later. So the service frees its port first (the web server
+   stops before the cancel), and the process stays alive until the cancel is done. Whether the
+   init script should wait for the process (`--retry`) is a question for Lucio. The PWR cuts its main output when its count ends (measured: the relay
+   clicks, `sw_power` 0, the countdown back to stopped) **with no client connected** (measured), so
+   a service that dies during the count does not stop the cut: that is now the intended outcome, not
+   a hazard. Next boot, the page shows the last power-off with its time and how it ended (kept in the
+   declared `data` directory).
 8. **Cancel**: V2 `{"pwr_info":{"countdown_config":0}}` (measured: stopped, `sw_auto_power_off` 0,
    the count reset, no cut); V1 `countdown_ctl=0`, confirmed by `countdown_state` 0, **then**
    `auto_poweroff=0`, confirmed by the flag at "0" (both measured by Daniel, as two requests; the
    stop alone leaves the flag at 1, which did nothing in the 90 s watched). Confirmed by readings,
-   never by the count. The two in one request are not measured.
+   never by the count, and only from the connection the command went to (a reconnect or a new
+   address while waiting refuses the confirmation, as for a USB switch), **and only on the Panda PWR
+   the countdown was armed on**: its address and model, and for a V2 the hash of its own uuid and MAC
+   (a stock V1 has no identity of its own). After an address change, another Panda PWR saying
+   "stopped" never clears what is owed to the first; the page says the countdown is still owed
+   there (Daniel's second review). **A cancel that cannot be
+   confirmed, an arm that was not confirmed, or a record that could not be written after arming all
+   move to a cancelling phase** that tries again every tick, whatever else happens, until the readings
+   show the countdown stopped; the page says plainly the printer may still switch off (Daniel's
+   review). An error inside a step is logged and handled the same way, never left to end the loop.
 9. **At service start, a running countdown is cancelled** (decided 2026-11-27, Mauricio), because
    **both the V2 and the V1 keep a countdown across a power cycle and restore their main output ON**
-   (measured on each): after
-   a mains outage between steps 6 and 7, the U1 would boot on the restored power and be cut mid-boot
-   when the resumed count ends. A cut a user armed on the V2's own page is cancelled too; the page and
-   the log say so.
-10. **Then, finish an interrupted power-off** (his idea, 2026-11-27; the shape proposed): the service
-    keeps a record of each power-off in its `data` directory (armed, shutdown requested, at what
-    time). If at start it finds **both** a running countdown **and** its own record of a power-off
-    still pending, the power-off was interrupted before the cut: it starts the sequence again from
-    step 2 (the grace period, so the user sees "Finishing the power-off a power cut interrupted.
+   (measured on each): after a mains outage during step 7, the U1 boots on the restored power and
+   would be cut mid-boot when the restarted count ends. **Only while "Power off after print" is on**
+   (Mauricio, 2026-12-02): with it off, the V2's own timer is left exactly as BIQU ships it. With it
+   on, a cut a user armed on the V2's own page is cancelled too; the page and the log say so.
+10. **Then, finish an interrupted power-off** (his idea, 2026-11-27): the service keeps a record of
+    each power-off in its `data` directory (when it was armed, how it ended). If at start it finds
+    **both** a running countdown **and** its own record of a power-off still counting, armed less than
+    an hour ago, the power-off was interrupted before the cut: after step 9's cancel it starts again
+    from step 2 (the grace period, so the user sees "Finishing a power-off a power cut interrupted.
     Switching off in 4:12, Cancel"; the cool-down passes at once on a cold printer), with a fresh
-    countdown, never by restarting the old one, because a countdown armed while the U1 is up would cut
-    a running host. With no running countdown, the cut happened (or someone stopped it) and the printer
-    was switched on again on purpose: nothing is resumed. A record older than a limit (an hour, say)
-    is not resumed either.
-    **What this cannot fix:** when the restored count is shorter than the boot until the service
-    starts, the PWR cuts the U1 mid-boot before the service can cancel. The window is one mains outage
-    landing inside the delay of step 4. **If both models restart the countdown from its full length at
-    power-up** (Daniel's inference for the V1, 3.1; one reading of the V2's numbers, 3.2), the count
-    after an outage is the whole delay again, and **a delay longer than the U1's boot until the
-    service starts closes the window** (inferred). That makes the U1's boot time (about 25 to 30 s, Lucio's estimate on 2026-11-30, still
-    to be measured) set the delay's minimum. Otherwise, narrowing it needs a cancel earlier in the
-    boot, or the PWR not resuming a countdown after a power loss (a question for BIQU).
+    countdown. With no running countdown, the cut happened (or someone stopped it) and the printer
+    was switched on again on purpose: nothing is resumed. Only a record armed on the same Panda PWR is
+    resumed. **A start-up cancel not confirmed by the end of the wait, or no reading at all while the
+    record says a power-off of ours may be counting, stays owed** in the cancelling phase rather than
+    being given up (Daniel's second review).
+    **What this cannot fix:** when the restarted count is shorter than the boot until the service
+    starts, the PWR cuts the U1 mid-boot before the service can cancel. Both models restart the
+    countdown from its full length at power-up (measured on the V2 2026-11-28; Daniel's inference
+    for the V1, 3.1), so **a delay longer than the U1's boot until the service starts closes the
+    window**. Lucio's estimate is 25 to 30 s for the boot; the service start after it is to be
+    measured. 60 s is the floor for that reason too.
 11. **After a completed power-off, any mains outage turns the printer on again** (both models restore
     the output ON, measured on the V1 by Daniel and on the V2 on 2026-11-28; the V2 does not re-arm
-    its countdown). Not a hazard (the U1 then
-    boots normally), but a surprise: the plugin's README will say so with 0.2.0.
+    its countdown). Not a hazard (the U1 then boots normally), but a surprise: the README says so.
 
-Every abort and every success is recorded with a reason, as Print Scheduler records refusals.
+Every abort and every success is recorded with a reason, as Print Scheduler records refusals. A
+record that cannot be written is said on the page; it never stops the sequence.
 
-### 5.1 How the U1 can shut down (read 2026-11-27, his pastes)
+**The limit of a countdown the device runs (Daniel's review, 2026-12-02):** once armed, the
+countdown belongs to the Panda PWR. If the plugin cannot reach it (its Wi-Fi drops, the service
+crashes or is killed, the U1 hangs), nothing can cancel it, and it cuts when it ends: a print
+started in that last minute from the screen or the slicer would be cut with it. The window is the
+countdown's length, 60 s by default, after a quiet moment the plugin has checked. A device that
+held the output ON when its client went silent would close it; neither the V1 nor the V2 does
+that (measured: it cuts with no client connected).
+
+### 5.1 How the U1 can shut down (read 2026-11-27, his pastes; Lucio's answer 2026-12-02)
 
 - Moonraker's machine `provider` is `none`, `shutdown_action` `poweroff`, no `sudo_password`;
   `available_services` is empty. Its `BaseProvider.shutdown` (the U1's own
@@ -376,8 +423,13 @@ Every abort and every success is recorded with a reason, as Print Scheduler reco
   and which stop scripts, belongs in the U1's jinni), never a script in the plugin. For Lucio.
 - **Lucio, 2026-11-30:** Snapmaker's screen has no shut-down path of its own, and the U1's root
   filesystem is read-only by default (the writable parts are `/oem` and `/userdata`, `u1-facts.md`);
-  a boot takes about 25 to 30 s. Whether the daemon and jinni will offer a host shutdown was not
-  answered yet.
+  a boot takes about 25 to 30 s. **His answer on a host shutdown (relayed by Mauricio, 2026-12-02):
+  cutting power is usually safe on the U1 because its system is read-only, and the screen has no safe
+  shutdown path either.** So no host shutdown is coming from the daemon and jinni, and switching the
+  U1 off at the mains is how it is switched off today anyway. What stays writable is `/userdata` and
+  `/oem` (Moonraker's database, Klipper's and our files, the logs, uploaded prints), so a cut during a
+  write there can still spoil that one file. Step 6 is to be redesigned around that (proposed,
+  2026-12-02; not decided).
 - Not known yet: how long `poweroff` takes on the U1 until it is safe to cut, and whether the U1's
   board stays powered after `poweroff`.
 
@@ -444,7 +496,7 @@ a private repo on GitHub's free plan, and the app cannot download a private repo
 | `POWER_OFF_ALSO_AFTER_FAILED` | `toggle` | off | Also after `cancelled` and `error` (some want to inspect a failed print) |
 | `POWER_OFF_GRACE_MINUTES` | `number` | 5 | |
 | `POWER_OFF_COOL_BELOW_C` | `number` | 50 | |
-| `POWER_OFF_CUT_DELAY_SECONDS` | `number` | 120 | Time from OS shutdown to the cut |
+| `POWER_OFF_CUT_DELAY_SECONDS` | `number` | 60 | The countdown armed on the PWR, 60 to 600; longer than the U1's boot until the service starts (section 5, step 10) |
 
 ## 8. Tests
 
@@ -758,8 +810,9 @@ Made on 2026-11-27 (Mauricio), on what the versions mean:
   community firmware (section 10). The V2 High Security login ships in it, its toggle off by default
   (Mauricio, 2026-11-30).
 - **0.2.0 is the safe power-off** (milestone 3, section 5), in the `experiment` channel, off by
-  default. It waits on a host shutdown in the daemon and the U1's jinni (5.1) and needs many cuts on
-  hardware, so it is kept out of 0.1.0 and cannot hold it back.
+  default. It needs many cuts on hardware, so it was kept out of 0.1.0. **No host shutdown (2026-12-02,
+  Mauricio, after Lucio's answer, 5.1):** the cut takes the place of the U1's own switch, at a quiet
+  moment with the disks flushed (section 5, step 4); the countdown's default delay is 60 s.
 
 Agreed with Daniel on 2026-11-27 (Mauricio and Daniel), on DragonPWR:
 

@@ -22,8 +22,8 @@ from fake_devices import (
     dragonpwr_info,
     dragonpwr_state,
 )
+from panda_pwr import device_commands, usb_switch
 from panda_pwr import native_usb_session as session
-from panda_pwr import usb_switch
 from panda_pwr.firmware import FirmwareFamily
 from panda_pwr.monitor import PwrMonitor
 from panda_pwr.native_usb_session import NativeTarget, switch_native_usb
@@ -80,7 +80,7 @@ def test_stock_dispatch_cannot_cross_into_native_generation(tmp_path: Path) -> N
         pause.hold()
         original_send(controller, port, switched_on)
 
-    def record_post(address: PwrAddress, path: str, form: str) -> int:
+    def record_post(address: PwrAddress, path: str, form: str, timeout_seconds: float) -> int:
         firmware = monitor.snapshot().firmware
         family = None if firmware is None else firmware.family
         dispatches.append((monitor.follow_generation, family, path, form))
@@ -90,8 +90,8 @@ def test_stock_dispatch_cannot_cross_into_native_generation(tmp_path: Path) -> N
 
     with (
         patch.object(usb_switch, "send_to_stock_v1", side_effect=paused_send),
-        patch.object(usb_switch, "post_form", side_effect=record_post),
-        patch.object(usb_switch, "get_json_object", return_value=switched),
+        patch.object(device_commands, "post_form", side_effect=record_post),
+        patch.object(device_commands, "get_json_object", return_value=switched),
         patch(
             "panda_pwr.monitor.recognize",
             return_value=Recognition(native_firmware()),

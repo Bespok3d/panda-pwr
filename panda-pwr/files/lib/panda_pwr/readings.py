@@ -26,6 +26,19 @@ class UsbPort:
 
 
 @dataclass(frozen=True)
+class Countdown:
+    """The Panda PWR's own countdown to cutting its main output (DESIGN.md 3.1, 3.2 and 5)."""
+
+    # Counting or paused: left alone, it will cut. The V2's `countdown_config` or the V1's
+    # `countdown_state` is not 0.
+    armed: bool
+    counting: bool
+    # The V2's `sw_auto_power_off`, the V1's `auto_poweroff`; None when not a switch value.
+    cuts_when_done: bool | None
+    remaining_seconds: float | None
+
+
+@dataclass(frozen=True)
 class PowerReading:
     # None where the firmware did not measure it (DragonPWR can leave any of them out); never 0.
     voltage_volts: float | None
@@ -40,6 +53,8 @@ class PowerReading:
     received_at: float
     # (quantity, why it is missing), in this plugin's own words; empty when nothing is missing.
     missing: tuple[tuple[str, str], ...] = ()
+    # None where the firmware reports no countdown this plugin knows (DragonPWR).
+    countdown: Countdown | None = None
 
 
 def number_in(source: Mapping[str, Any], key: str) -> float | None:
