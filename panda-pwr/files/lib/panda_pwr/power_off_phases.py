@@ -4,7 +4,7 @@
 
 One phase at a time: off in the settings, checking the Panda PWR at start (steps 9 and 10),
 watching for a print to end (step 1), the grace period (2), waiting for the heaters and Klipper to
-go quiet (3 and 4), and the Panda PWR's countdown running (5 to 7).
+go quiet (3 and 4), the Panda PWR's countdown running (5 to 7), and a cancel not yet confirmed (8).
 """
 
 from __future__ import annotations
@@ -23,9 +23,14 @@ class Phase(Enum):
     GRACE = "grace"
     COOLING = "cooling"
     COUNTING = "counting"
+    # A cancel of an armed, or possibly armed, countdown not confirmed yet: retried every tick until
+    # the Panda PWR's readings show it stopped, whatever else happens (Daniel's review of 0.2.0).
+    CANCELLING = "cancelling"
 
 
 CANCELLABLE_PHASES = frozenset({Phase.GRACE, Phase.COOLING, Phase.COUNTING})
+# Phases in which the Panda PWR may be counting down to a cut.
+ARMED_PHASES = frozenset({Phase.COUNTING, Phase.CANCELLING})
 # Leaving one of these, the print state seen next is the start of a print's end (step 1).
 PRINTING_STATES = frozenset({"printing", "paused"})
 FAILED_STATES = frozenset({"cancelled", "error"})
@@ -59,6 +64,7 @@ class PowerOffTiming:
 @dataclass(frozen=True)
 class SequenceContext:
     monitor: PwrMonitor
+    settings_path: Path | None
     record_path: Path | None
     moonraker_url: str
     timing: PowerOffTiming

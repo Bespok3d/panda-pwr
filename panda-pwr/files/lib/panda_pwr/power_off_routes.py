@@ -11,7 +11,7 @@ from collections.abc import Callable
 from http import HTTPStatus
 from typing import TYPE_CHECKING
 
-from panda_pwr.power_off_phases import CANCELLABLE_PHASES
+from panda_pwr.power_off_phases import ARMED_PHASES, CANCELLABLE_PHASES, Phase
 from panda_pwr.v2_login_routes import FormRefusedError, refuse_other_sites
 
 if TYPE_CHECKING:
@@ -20,6 +20,7 @@ if TYPE_CHECKING:
 PowerOffRoute = Callable[["PandaPwrRequestHandler"], None]
 # Long enough for a tick and a confirmed cancel on the Panda PWR (PowerOffTiming.confirm_seconds).
 CANCEL_WAIT_SECONDS = 20.0
+ALREADY_CANCELLING = "The countdown is already being cancelled; it is not confirmed yet."
 
 
 def cancel_power_off(handler: PandaPwrRequestHandler) -> None:
@@ -29,11 +30,15 @@ def cancel_power_off(handler: PandaPwrRequestHandler) -> None:
     except FormRefusedError as refusal:
         handler.respond_json(refusal.http_status, {"problem": str(refusal)})
         return
-    if sequence is None or sequence.state().phase not in CANCELLABLE_PHASES:
+    phase = None if sequence is None else sequence.state().phase
+    if phase == Phase.CANCELLING:
+        handler.respond_json(HTTPStatus.CONFLICT, {"problem": ALREADY_CANCELLING})
+        return
+    if sequence is None or phase not in CANCELLABLE_PHASES:
         handler.respond_json(HTTPStatus.CONFLICT, {"problem": "No power-off is under way."})
         return
     after = sequence.cancel_from_page(CANCEL_WAIT_SECONDS)
-    if after.phase in CANCELLABLE_PHASES:
+    if after.phase in CANCELLABLE_PHASES | ARMED_PHASES:
         problem = after.note or "The cancel was not confirmed: the printer may still switch off."
         handler.respond_json(HTTPStatus.GATEWAY_TIMEOUT, {"problem": problem})
         return

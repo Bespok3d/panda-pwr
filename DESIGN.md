@@ -317,11 +317,16 @@ offered on it** (the page says so).
    print or Cancel aborts. Klipper activity (`idle_timeout.state` = `Printing`) does not: end-of-print
    macros keep it busy for a moment, so it holds the arming back instead (step 4).
 3. **Cool-down**: every heater Moonraker lists (`heaters.available_heaters`: the extruders and the bed)
-   below a threshold (setting, default 50 C), so the hotend fans can stop without heat creep. Wait,
-   with a cap (30 minutes); past the cap, give up and stay on.
+   below a threshold (setting, default 50 C) **and with no target set**, so the hotend fans can stop
+   without heat creep. Wait, with a cap (30 minutes); past the cap, give up and stay on. **Read
+   closed** (Daniel's review, 2026-12-02): no heater list, a print or Klipper state not in Klipper's
+   own lists, or a temperature or target that is not a finite number counts as Moonraker not
+   answering, never as cool or idle.
 4. **A quiet moment, then flush** (replaces the host shutdown): right before arming, Klipper is idle
    (`idle_timeout.state` not `Printing`, `print_stats.state` not `printing` or `paused`), and the
-   service calls `os.sync()` from its own process, so what is already written reaches the flash. A
+   service calls `os.sync()` from its own process, so what is already written reaches the flash.
+   **Then the settings and the printer are read once more** (the flush can take a while; Daniel's
+   review): a print started meanwhile ends the power-off, anything not quiet holds it back. A
    write that starts after this (Moonraker's database, a log line) can still be cut, but a printer
    switched off by hand has the same exposure, and Lucio counts it usually safe (5.1).
 5. **Arm the PWR.** V2: `{"pwr_info":{"countdown_target_s":<delay>}}`, which alone starts it, even
@@ -335,8 +340,11 @@ offered on it** (the page says so).
    `sw_auto_power_off` 1 (it followed 2 s after the start, measured), `countdown_current_s` at most
    the delay; V1 `countdown_state` 1 and `auto_poweroff` "1" (polled, so allow two polls). If not:
    cancel (step 8), record why, stay on.
-7. **Watch while it counts.** A new print or Klipper waking up (step 2's signals), or Cancel on the
-   page, cancels it (step 8). The PWR cuts its main output when its count ends (measured: the relay
+7. **Watch while it counts.** A new print, Klipper waking up, a heater given a target or above the
+   threshold, Moonraker not answering, or Cancel on the page cancels it (step 8). **Told to stop**
+   (an update, an uninstall, a daemon restart), the service cancels the countdown before it stops
+   following the Panda PWR, waiting at most 15 s; a cancel it cannot confirm leaves the record
+   counting, for step 9 at the next start (Daniel's review). The PWR cuts its main output when its count ends (measured: the relay
    clicks, `sw_power` 0, the countdown back to stopped) **with no client connected** (measured), so
    a service that dies during the count does not stop the cut: that is now the intended outcome, not
    a hazard. Next boot, the page shows the last power-off with its time and how it ended (kept in the
@@ -345,8 +353,12 @@ offered on it** (the page says so).
    the count reset, no cut); V1 `countdown_ctl=0`, confirmed by `countdown_state` 0, **then**
    `auto_poweroff=0`, confirmed by the flag at "0" (both measured by Daniel, as two requests; the
    stop alone leaves the flag at 1, which did nothing in the 90 s watched). Confirmed by readings,
-   never by the count. A cancel that cannot be confirmed is said on the page in plain words: the
-   printer may still switch off.
+   never by the count, and only from the connection the command went to (a reconnect or a new
+   address while waiting refuses the confirmation, as for a USB switch). **A cancel that cannot be
+   confirmed, an arm that was not confirmed, or a record that could not be written after arming all
+   move to a cancelling phase** that tries again every tick, whatever else happens, until the readings
+   show the countdown stopped; the page says plainly the printer may still switch off (Daniel's
+   review). An error inside a step is logged and handled the same way, never left to end the loop.
 9. **At service start, a running countdown is cancelled** (decided 2026-11-27, Mauricio), because
    **both the V2 and the V1 keep a countdown across a power cycle and restore their main output ON**
    (measured on each): after a mains outage during step 7, the U1 boots on the restored power and
@@ -371,7 +383,16 @@ offered on it** (the page says so).
     the output ON, measured on the V1 by Daniel and on the V2 on 2026-11-28; the V2 does not re-arm
     its countdown). Not a hazard (the U1 then boots normally), but a surprise: the README says so.
 
-Every abort and every success is recorded with a reason, as Print Scheduler records refusals.
+Every abort and every success is recorded with a reason, as Print Scheduler records refusals. A
+record that cannot be written is said on the page; it never stops the sequence.
+
+**The limit of a countdown the device runs (Daniel's review, 2026-12-02):** once armed, the
+countdown belongs to the Panda PWR. If the plugin cannot reach it (its Wi-Fi drops, the service
+crashes or is killed, the U1 hangs), nothing can cancel it, and it cuts when it ends: a print
+started in that last minute from the screen or the slicer would be cut with it. The window is the
+countdown's length, 60 s by default, after a quiet moment the plugin has checked. A device that
+held the output ON when its client went silent would close it; neither the V1 nor the V2 does
+that (measured: it cuts with no client connected).
 
 ### 5.1 How the U1 can shut down (read 2026-11-27, his pastes; Lucio's answer 2026-12-02)
 

@@ -10,7 +10,12 @@ from datetime import UTC, datetime
 from typing import Any
 
 from panda_pwr.countdown_control import COUNTDOWN_FAMILIES
-from panda_pwr.power_off_phases import CANCELLABLE_PHASES, Phase, SequenceState
+from panda_pwr.power_off_phases import (
+    ARMED_PHASES,
+    CANCELLABLE_PHASES,
+    Phase,
+    SequenceState,
+)
 from panda_pwr.power_off_record import load_record
 from panda_pwr.power_off_sequence import PowerOffSequence
 from panda_pwr.power_off_settings import read_power_off_settings
@@ -23,6 +28,9 @@ PHASE_SUMMARIES = {
     Phase.GRACE: "Switching the printer off after the print, unless you cancel.",
     Phase.COOLING: "Waiting for the heaters to cool and Klipper to be idle, then switching off.",
     Phase.COUNTING: "The Panda PWR is counting down and will switch the printer off.",
+    Phase.CANCELLING: (
+        "Cancelling the countdown, not confirmed yet: the printer may still switch off."
+    ),
 }
 NO_COUNTDOWN = (
     "This Panda PWR's firmware has no countdown this plugin knows, so it cannot switch the "
@@ -42,6 +50,7 @@ def power_off_document(sequence: PowerOffSequence) -> dict[str, Any]:
         "seconds_left": seconds_left(state, snapshot.reading),
         "cool_below_c": settings.cool_below_c,
         "can_cancel": state.phase in CANCELLABLE_PHASES,
+        "armed": state.phase in ARMED_PHASES,
         "note": state.note,
         "problems": list(settings.problems),
         "unavailable": NO_COUNTDOWN if unavailable and settings.turned_on else None,
@@ -53,7 +62,7 @@ def seconds_left(state: SequenceState, reading: PowerReading | None) -> float | 
     if state.phase == Phase.GRACE and state.deadline is not None:
         return max(0.0, round(state.deadline - time.monotonic()))
     countdown = None if reading is None else reading.countdown
-    if state.phase == Phase.COUNTING and countdown is not None:
+    if state.phase in ARMED_PHASES and countdown is not None:
         return countdown.remaining_seconds
     return None
 

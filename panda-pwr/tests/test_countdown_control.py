@@ -6,7 +6,9 @@ only once the device's readings show it, refused plainly otherwise."""
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 from fake_devices import pretend_community_v1, pretend_stock_v1, pretend_v2
@@ -18,6 +20,7 @@ from panda_pwr.countdown_control import (
     cancel_and_confirm,
 )
 from panda_pwr.monitor import PwrMonitor
+from panda_pwr.readings import PowerReading
 from pretend_pwr import running
 
 
@@ -88,3 +91,25 @@ def test_a_delay_outside_the_range_is_never_sent(tmp_path: Path, delay_seconds: 
         with pytest.raises(DelayOutOfRangeError):
             arm_and_confirm(monitor, delay_seconds, 0.5)
     assert device.client_texts == []
+
+
+def test_a_confirmation_from_another_connection_does_not_count(tmp_path: Path) -> None:
+    """A reconnect while waiting (the address changed, the V2 rebooted) could bring a reading
+    that matches by chance: only one from the connection the command went to counts."""
+    with running(pretend_v2()) as device, monitoring(
+        settings_for(tmp_path, f"127.0.0.1:{device.port}"), SWITCHING_TIMING
+    ) as monitor:
+        reading_present(monitor)
+        real_wait = monitor.store.wait_for_reading
+
+        def reconnected_meanwhile(
+            wanted: Callable[[PowerReading], bool], timeout_seconds: float
+        ) -> PowerReading | None:
+            found = real_wait(wanted, timeout_seconds)
+            monitor.follow_generation += 1
+            return found
+
+        with patch.object(
+            monitor.store, "wait_for_reading", side_effect=reconnected_meanwhile
+        ), pytest.raises(CountdownRefusedError, match="connection"):
+            arm_and_confirm(monitor, 60, 2.0)

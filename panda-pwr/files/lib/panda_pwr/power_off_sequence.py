@@ -4,91 +4,37 @@
 
 A class because it holds state that changes for as long as the service runs: the phase, and a
 cancel asked for on the page. Each tick reads the settings and Moonraker afresh and takes one step.
-Any doubt ends toward staying on: the setting turned off, Moonraker not answering, a cancel.
+Any doubt ends toward staying on: the setting turned off, Moonraker not answering, a cancel, an
+error in a step. A cancel not yet confirmed comes first, every tick, whatever else holds. Told to
+stop (an update, an uninstall), the service cancels a countdown while it can still reach the
+Panda PWR; one it cannot cancel is left in the record for the start-up check.
+
+What this cannot do: the countdown runs on the Panda PWR, so a plugin that has stopped, crashed
+or lost the network cannot stop it (DESIGN.md 5, step 7).
 """
 
 from __future__ import annotations
 
+import logging
 import threading
 import time
-from dataclasses import replace
 from pathlib import Path
 
 from panda_pwr.monitor import PwrMonitor
-from panda_pwr.moonraker_reads import MoonrakerUnavailableError, read_printer_state
-from panda_pwr.power_off_endings import cancel_countdown, give_up
+from panda_pwr.power_off_endings import cancel_countdown
 from panda_pwr.power_off_phases import (
-    CANCELLABLE_PHASES,
+    ARMED_PHASES,
     Phase,
     PowerOffTiming,
     SequenceContext,
     SequenceState,
 )
-from panda_pwr.power_off_record import Outcome
-from panda_pwr.power_off_settings import PowerOffSettings, read_power_off_settings
-from panda_pwr.power_off_startup import check_at_start
-from panda_pwr.power_off_steps import PHASE_STEPS
+from panda_pwr.power_off_settings import read_power_off_settings
+from panda_pwr.power_off_transitions import after_an_error, next_state
 
-TURNED_OFF = "Power off after print was turned off in the settings."
-CANCELLED_ON_PAGE = "Cancelled on the plugin's page, so the printer stays on."
+_log = logging.getLogger("bespok3d.panda_pwr")
 
-
-def next_state(
-    context: SequenceContext, state: SequenceState, settings: PowerOffSettings,
-    cancel_asked: bool,
-) -> SequenceState:
-    if not settings.turned_on:
-        return turned_off(context, state)
-    decided = decided_without_the_printer(context, state, settings, cancel_asked)
-    if decided is not None:
-        return decided
-    return step_with_the_printer(context, state, settings)
-
-
-def decided_without_the_printer(
-    context: SequenceContext, state: SequenceState, settings: PowerOffSettings,
-    cancel_asked: bool,
-) -> SequenceState | None:
-    """Turned on just now, the start-up check, or a cancel: none of them needs Moonraker."""
-    if state.phase == Phase.OFF:
-        return SequenceState(Phase.WATCHING)
-    if state.phase == Phase.STARTING:
-        return check_at_start(context, state, settings)
-    if cancel_asked and state.phase in CANCELLABLE_PHASES:
-        return end_without_cut(context, state, CANCELLED_ON_PAGE, Outcome.CANCELLED)
-    return None
-
-
-def step_with_the_printer(
-    context: SequenceContext, state: SequenceState, settings: PowerOffSettings
-) -> SequenceState:
-    try:
-        printer = read_printer_state(context.moonraker_url)
-    except MoonrakerUnavailableError as failure:
-        return moonraker_lost(context, state, str(failure))
-    return PHASE_STEPS[state.phase](context, state, settings, printer)
-
-
-def turned_off(context: SequenceContext, state: SequenceState) -> SequenceState:
-    if state.phase not in CANCELLABLE_PHASES:
-        return replace(state, phase=Phase.OFF, deadline=None)
-    ended = end_without_cut(context, state, TURNED_OFF, Outcome.CANCELLED)
-    return ended if ended.phase == Phase.COUNTING else replace(ended, phase=Phase.OFF)
-
-
-def moonraker_lost(context: SequenceContext, state: SequenceState, why: str) -> SequenceState:
-    if state.phase not in CANCELLABLE_PHASES:
-        return replace(state, last_print_state=None)
-    reason = f"{why}, so the printer stays on."
-    return end_without_cut(context, state, reason, Outcome.GAVE_UP)
-
-
-def end_without_cut(
-    context: SequenceContext, state: SequenceState, reason: str, outcome: Outcome
-) -> SequenceState:
-    if state.phase == Phase.COUNTING:
-        return cancel_countdown(context, state, reason)
-    return give_up(context, state, reason, outcome)
+SERVICE_STOPPING = "The plugin was stopped, so the countdown was cancelled."
 
 
 class PowerOffSequence:
@@ -101,13 +47,17 @@ class PowerOffSequence:
         timing: PowerOffTiming | None = None,
     ) -> None:
         self.timing = timing or PowerOffTiming()
-        self.context = SequenceContext(monitor, record_path, moonraker_url, self.timing)
+        self.context = SequenceContext(
+            monitor, settings_path, record_path, moonraker_url, self.timing
+        )
         self.settings_path = settings_path
         self._changed = threading.Condition()
         self._state = SequenceState(
             Phase.STARTING, deadline=time.monotonic() + self.timing.startup_wait_seconds
         )
         self._ticks = 0
+        # Held for a whole tick, so a stop never cancels in the middle of one.
+        self._tick_lock = threading.Lock()
         self._cancel_asked = threading.Event()
         self._wake = threading.Event()
         self._stopping = threading.Event()
@@ -127,10 +77,32 @@ class PowerOffSequence:
         self._wake.set()
 
     def tick(self) -> None:
-        settings = read_power_off_settings(self.settings_path)
-        cancel_asked = self._cancel_asked.is_set()
-        self._cancel_asked.clear()
-        after = next_state(self.context, self.state(), settings, cancel_asked)
+        with self._tick_lock:
+            settings = read_power_off_settings(self.settings_path)
+            cancel_asked = self._cancel_asked.is_set()
+            self._cancel_asked.clear()
+            try:
+                after = next_state(self.context, self.state(), settings, cancel_asked)
+            # Logged and acted on (after_an_error), never left to end the loop.
+            except Exception as failure:  # noqa: BLE001
+                _log.exception("a power-off step failed")
+                after = after_an_error(self.state(), failure)
+            self._publish(after)
+
+    def shutdown(self, wait_seconds: float) -> None:
+        """Stop the loop and cancel a countdown it may have armed, before the monitor goes."""
+        self.stop()
+        if not self._tick_lock.acquire(timeout=wait_seconds):
+            _log.warning("the power-off step did not finish in time; its countdown is left running")
+            return
+        try:
+            state = self.state()
+            if state.phase in ARMED_PHASES:
+                self._publish(cancel_countdown(self.context, state, SERVICE_STOPPING))
+        finally:
+            self._tick_lock.release()
+
+    def _publish(self, after: SequenceState) -> None:
         with self._changed:
             self._state, self._ticks = after, self._ticks + 1
             self._changed.notify_all()

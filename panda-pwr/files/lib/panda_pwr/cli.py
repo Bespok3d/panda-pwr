@@ -29,6 +29,8 @@ from panda_pwr.service_identity import SERVICE_NAME, SERVICE_VERSION
 _log = logging.getLogger("bespok3d.panda_pwr")
 
 LOOPBACK_ADDRESS = "127.0.0.1"
+# A tick to finish and a countdown to be cancelled and confirmed (PowerOffTiming), at most.
+POWER_OFF_STOP_SECONDS = 15.0
 
 
 def build_argument_parser() -> argparse.ArgumentParser:
@@ -78,12 +80,16 @@ def power_off_sequence(
 def stop_on_termination(
     server: ThreadingHTTPServer, monitor: PwrMonitor, power_off: PowerOffSequence | None
 ) -> None:
+    def stop_in_order() -> None:
+        # A countdown is cancelled while the Panda PWR can still be reached, before the monitor.
+        if power_off is not None:
+            power_off.shutdown(POWER_OFF_STOP_SECONDS)
+        monitor.stop()
+        server.shutdown()
+
     def request_stop(signal_number: int, frame: FrameType | None) -> None:
         _log.info("stopping on signal %d", signal_number)
-        monitor.stop()
-        if power_off is not None:
-            power_off.stop()
-        threading.Thread(target=server.shutdown, daemon=True).start()
+        threading.Thread(target=stop_in_order, daemon=True).start()
 
     signal.signal(signal.SIGTERM, request_stop)
     signal.signal(signal.SIGINT, request_stop)

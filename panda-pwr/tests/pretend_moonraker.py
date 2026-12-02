@@ -1,8 +1,8 @@
 # SPDX-FileCopyrightText: Copyright (C) 2026 Mauker and the Bespok3d contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """A pretend Moonraker on loopback, answering `/printer/objects/query` from state a test changes:
-the print's state, Klipper's activity and the heaters' temperatures. Down, it answers 503, as
-Moonraker does while Klipper is not ready."""
+the print's state, Klipper's activity and the heaters' temperatures and targets. Down, it answers
+503, as Moonraker does while Klipper is not ready."""
 
 from __future__ import annotations
 
@@ -23,6 +23,8 @@ class PretendMoonraker:
     heaters: dict[str, float] = field(
         default_factory=lambda: {"extruder": 24.0, "extruder1": 24.0, "heater_bed": 23.0}
     )
+    # Each heater's target; one left out reads 0.
+    targets: dict[str, float] = field(default_factory=dict)
     down: bool = False
     queries: list[str] = field(default_factory=list)
     url: str = ""
@@ -33,7 +35,12 @@ class PretendMoonraker:
             "print_stats": {"state": self.print_state},
             "idle_timeout": {"state": self.klipper_activity},
         }
-        everything.update({name: {"temperature": value} for name, value in self.heaters.items()})
+        everything.update(
+            {
+                name: {"temperature": value, "target": self.targets.get(name, 0.0)}
+                for name, value in self.heaters.items()
+            }
+        )
         return {name: everything[name] for name in objects if name in everything}
 
 

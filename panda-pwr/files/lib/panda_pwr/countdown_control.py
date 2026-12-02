@@ -4,7 +4,9 @@
 readings show it (DESIGN.md 5, steps 5, 6 and 8). Never by the count's timing.
 
 Only the V2 and a V1 on BIQU's firmware have a countdown this plugin knows. Commands go through the
-same lock as the USB switches, so the two never interleave on one connection.
+same lock as the USB switches, so the two never interleave on one connection. A confirmation
+counts only from the connection the command went to: a reconnect or a new address while waiting
+refuses it, as a USB switch does (Daniel's review of 0.2.0).
 """
 
 from __future__ import annotations
@@ -91,6 +93,7 @@ def send_and_confirm(
     wanted: CountdownCheck,
     confirm_seconds: float,
 ) -> Countdown:
+    generation, address = monitor.follow_generation, monitor.following_address()
     sent_at = time.monotonic()
     send = send_v2_command if family == FirmwareFamily.V2 else post_to_stock_v1_then_read
     try:
@@ -103,6 +106,8 @@ def send_and_confirm(
         return reading.received_at >= sent_at and countdown is not None and wanted(countdown)
 
     confirmed = monitor.store.wait_for_reading(shows_it, confirm_seconds)
+    if monitor.follow_generation != generation or monitor.following_address() != address:
+        raise CountdownRefusedError("the Panda PWR connection changed while confirming the command")
     if confirmed is None or confirmed.countdown is None:
         raise CountdownRefusedError("the Panda PWR did not confirm the countdown command")
     return confirmed.countdown

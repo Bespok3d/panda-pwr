@@ -43,7 +43,8 @@ def power_off_section(status: dict[str, Any]) -> str:
             last_power_off(power_off.get("last")),
         )
     )
-    summary_class = "problem" if power_off["can_cancel"] else "panel-state"
+    under_way = power_off["can_cancel"] or power_off.get("armed")
+    summary_class = "problem" if under_way else "panel-state"
     return SECTION.format(
         summary_class=summary_class, summary=escape(power_off["summary"]), details=details
     )

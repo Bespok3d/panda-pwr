@@ -5,12 +5,15 @@
 `print_stats.state` says whether a print runs or just ended; `idle_timeout.state` is `Printing` for
 any G-code activity, a calibration started by hand included, which `print_stats` does not see
 (Print Scheduler learned both are needed). The heaters are whatever Moonraker lists in
-`heaters.available_heaters`: the extruders and the bed on a U1, anything else on another printer.
+`heaters.available_heaters`: the extruders and the bed on a U1, anything else on another printer,
+each with its temperature and target. Anything missing, unknown or not a real number is refused
+rather than taken for cool or idle.
 """
 
 from __future__ import annotations
 
 import json
+import math
 from dataclasses import dataclass
 from typing import Any
 from urllib.error import URLError
@@ -20,6 +23,10 @@ from urllib.request import urlopen
 DEFAULT_MOONRAKER_URL = "http://127.0.0.1:7125"
 READ_TIMEOUT_SECONDS = 5.0
 KLIPPER_BUSY = "Printing"
+# Read closed (Daniel's review of 0.2.0): a state not in these lists is refused, never taken for
+# idle. Klipper's `idle_timeout` states and `print_stats` states.
+KLIPPER_ACTIVITIES = frozenset({"Idle", "Ready", KLIPPER_BUSY})
+PRINT_STATES = frozenset({"standby", "printing", "paused", "complete", "cancelled", "error"})
 
 
 class MoonrakerUnavailableError(Exception):
@@ -27,42 +34,65 @@ class MoonrakerUnavailableError(Exception):
 
 
 @dataclass(frozen=True)
+class HeaterReading:
+    temperature: float
+    target: float
+
+
+@dataclass(frozen=True)
 class PrinterState:
     print_state: str
     klipper_busy: bool
-    heater_temperatures: tuple[float, ...]
+    heaters: tuple[HeaterReading, ...]
 
-    def hottest_heater(self) -> float | None:
-        return max(self.heater_temperatures, default=None)
+    def hottest_heater(self) -> float:
+        return max(heater.temperature for heater in self.heaters)
+
+    def heater_targeted(self) -> bool:
+        return any(heater.target > 0 for heater in self.heaters)
 
 
 def read_printer_state(moonraker_url: str) -> PrinterState:
     heaters = query_objects(moonraker_url, ["heaters"]).get("heaters") or {}
-    names = [name for name in heaters.get("available_heaters") or [] if isinstance(name, str)]
+    listed = heaters.get("available_heaters") if isinstance(heaters, dict) else None
+    names = listed if isinstance(listed, list) else []
+    if not all(isinstance(name, str) for name in names):
+        raise MoonrakerUnavailableError("Moonraker's heater list could not be read")
     status = query_objects(moonraker_url, ["print_stats", "idle_timeout", *names])
     return printer_state_from(status, names)
 
 
 def printer_state_from(status: dict[str, Any], heater_names: list[str]) -> PrinterState:
-    print_state = (status.get("print_stats") or {}).get("state")
-    activity = (status.get("idle_timeout") or {}).get("state")
-    if not isinstance(print_state, str) or not isinstance(activity, str):
-        raise MoonrakerUnavailableError("Moonraker did not report the print's state")
-    temperatures = [heater_temperature(status, name) for name in heater_names]
-    if None in temperatures:
-        raise MoonrakerUnavailableError("Moonraker did not report every heater's temperature")
+    if not heater_names:
+        raise MoonrakerUnavailableError("Moonraker listed no heaters, so none could be checked")
+    print_state = field_in(status, "print_stats", "state")
+    activity = field_in(status, "idle_timeout", "state")
+    if print_state not in PRINT_STATES or activity not in KLIPPER_ACTIVITIES:
+        raise MoonrakerUnavailableError("Moonraker reported a state this plugin does not know")
     return PrinterState(
-        print_state=print_state,
+        print_state=str(print_state),
         klipper_busy=activity == KLIPPER_BUSY,
-        heater_temperatures=tuple(float(value or 0.0) for value in temperatures),
+        heaters=tuple(heater_in(status, name) for name in heater_names),
     )
 
 
-def heater_temperature(status: dict[str, Any], name: str) -> float | None:
-    value = (status.get(name) or {}).get("temperature")
+def field_in(status: dict[str, Any], object_name: str, field: str) -> object:
+    found = status.get(object_name)
+    return found.get(field) if isinstance(found, dict) else None
+
+
+def heater_in(status: dict[str, Any], name: str) -> HeaterReading:
+    temperature = real_number(field_in(status, name, "temperature"))
+    target = real_number(field_in(status, name, "target"))
+    if temperature is None or target is None:
+        raise MoonrakerUnavailableError(f"Moonraker did not report {name}'s temperature and target")
+    return HeaterReading(temperature, target)
+
+
+def real_number(value: object) -> float | None:
     if isinstance(value, bool) or not isinstance(value, int | float):
         return None
-    return float(value)
+    return float(value) if math.isfinite(value) else None
 
 
 def query_objects(moonraker_url: str, objects: list[str]) -> dict[str, Any]:
