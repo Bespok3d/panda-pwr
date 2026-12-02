@@ -127,16 +127,17 @@ afterwards. If anything about that is in doubt, the printer stays on.
 - With High Security off, a V2 sends your Wi-Fi password to anything on your network that connects
   to it. This plugin keeps only the readings and the firmware version from that message and drops
   the rest at once: it is never logged, stored or shown. With High Security on, the V2 sends nothing
-  without a login, which closes that leak, but this version of the plugin cannot read it then: its
-  page says High Security is on. To read it anyway, turn on "Log in with High Security on" (an
-  experiment, since 0.0.19) and enter the Panda PWR's password on the plugin's page: the plugin
-  tries it once and keeps only a key made from it on the printer, never the password.
-- This is an `experiment` release: expect it to change.
+  without a login, which closes that leak, and the plugin's page then says High Security is on. To
+  read it anyway, turn on "Log in with High Security on" (an experiment, off by default) and enter
+  the Panda PWR's password on the plugin's page: the plugin tries it once and keeps only a key made
+  from it on the printer, never the password.
+- The plugin is published in the `testing` channel: it is checked on real hardware, and may still
+  change.
 
 ## Requirements
 
-A Klipper printer enrolled in Bespok3d. Developed on a Snapmaker U1 with a Panda PWR V2; the Panda
-PWR V1 is meant to work too.
+A Klipper printer enrolled in Bespok3d. Developed on a Snapmaker U1; checked with a Panda PWR V2, a
+V1 on BIQU's own firmware and a V1 on the DragonPWR community firmware.
 
 ## Uninstalling
 
