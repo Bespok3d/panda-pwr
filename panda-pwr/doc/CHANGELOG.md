@@ -13,8 +13,9 @@ plugin only makes sure it happens at a quiet moment.
   idle, writes everything pending to the printer's storage, and arms the Panda PWR's own countdown,
   60 seconds by default. The Panda PWR switches the printer off when it ends.
 - The countdown is counted as armed or cancelled only once the Panda PWR's own readings show it,
-  from the same connection the command went to, and a cancel only on the Panda PWR it was armed
-  on. A print starting, the printer moving or a heater
+  from the same connection the command went to, and both arm and cancel only on the Panda PWR it
+  was armed on: if you change the Panda PWR's address in the settings meanwhile, the other one is
+  never armed, and its readings never end a countdown running on the first. A print starting, the printer moving or a heater
   being switched on, Moonraker not answering, the plugin being stopped or a Cancel on the page all
   cancel it. A cancel that is not confirmed is tried again until it is, and the page says the
   printer may still switch off meanwhile. If anything is in doubt, the printer stays on, and the page
@@ -25,7 +26,8 @@ plugin only makes sure it happens at a quiet moment.
 - While it is on, a countdown found running on the Panda PWR when the plugin starts is cancelled,
   because the Panda PWR keeps a countdown through a power cut and would otherwise switch the printer
   off again while it starts up. If that countdown was the plugin's own, the power-off starts over
-  from the waiting minutes.
+  from the waiting minutes. A countdown the plugin itself armed is cancelled at start even if you
+  have turned the setting off since.
 - After the Panda PWR has switched the printer off, a power cut in your home switches it on again:
   both Panda PWR models turn their output back on when power returns.
 

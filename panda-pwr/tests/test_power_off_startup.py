@@ -11,7 +11,7 @@ from pathlib import Path
 from fake_devices import pretend_v2
 from panda_pwr.power_off_phases import Phase
 from panda_pwr.power_off_record import Outcome, PowerOffRecord, load_record, save_record
-from panda_pwr.power_off_startup import ENDED_WHILE_AWAY, LEFT_RUNNING, RESUMED
+from panda_pwr.power_off_startup_notes import ENDED_WHILE_AWAY, LEFT_RUNNING, RESUMED
 from power_off_helpers import (
     countdown_commands_sent,
     counting_v2,

@@ -99,6 +99,16 @@ class PowerOffSequence:
         if not self._tick_lock.acquire(timeout=budget_seconds):
             _log.warning("the power-off step did not finish in time; its countdown is left running")
             return
+        # Socket timeouts bound silence, not length: the budget itself is held by this join
+        # (Daniel's third review). Past it the cancel is abandoned, the record left counting.
+        cancelling = threading.Thread(target=self._cancel_at_stop, args=(deadline,), daemon=True)
+        cancelling.start()
+        cancelling.join(max(0.0, deadline - time.monotonic()))
+        if cancelling.is_alive():
+            _log.warning("cancelling at stop did not finish in time; the record stays counting")
+
+    def _cancel_at_stop(self, deadline: float) -> None:
+        """Runs holding the tick lock, taken by shutdown(), and releases it when done."""
         try:
             state = self.state()
             if state.phase in ARMED_PHASES:

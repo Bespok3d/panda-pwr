@@ -16,7 +16,7 @@ from typing import Any
 from fake_devices import pretend_v2, v2_pwr_info
 from monitor_helpers import SWITCHING_TIMING, monitoring, snapshot_when
 from panda_pwr.monitor import PwrMonitor
-from panda_pwr.power_off_phases import PowerOffTiming, SequenceState
+from panda_pwr.power_off_phases import Phase, PowerOffTiming, SequenceState
 from panda_pwr.power_off_sequence import PowerOffSequence
 from pretend_moonraker import PretendMoonraker, moonraker_running
 from pretend_pwr import PretendPwr, running
@@ -85,3 +85,23 @@ def counting_v2(remaining_seconds: int = 45) -> PretendPwr:
 
 def countdown_commands_sent(device: PretendPwr) -> list[str]:
     return [text for text in device.client_texts if "countdown" in text]
+
+
+def device_counting(device: PretendPwr) -> bool:
+    return device.v2_pwr_info is not None and device.v2_pwr_info["countdown_config"] == 1
+
+
+def print_ends(rig: PowerOffRig) -> None:
+    rig.moonraker.print_state = "printing"
+    tick_until(rig.sequence, lambda state: state.phase == Phase.WATCHING)
+    tick_until(rig.sequence, lambda state: state.last_print_state == "printing")
+    rig.moonraker.print_state = "complete"
+
+
+def follow(rig: PowerOffRig, device: PretendPwr, **settings: Any) -> None:
+    address = f"127.0.0.1:{device.port}"
+    rig.settings.write_text(json.dumps({"PANDA_PWR_HOST": address, **settings}), encoding="utf-8")
+    snapshot_when(
+        rig.monitor,
+        lambda seen: seen.address == address and seen.reading is not None,
+    )

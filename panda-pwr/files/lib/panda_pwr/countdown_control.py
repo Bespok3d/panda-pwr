@@ -14,8 +14,7 @@ refuses it, as a USB switch does), and a cancel only on the Panda PWR the countd
 from __future__ import annotations
 
 import time
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from collections.abc import Callable
 
 from panda_pwr.countdown_commands import (
     STOCK_V1_CLEAR_CUT_FORM,
@@ -24,7 +23,13 @@ from panda_pwr.countdown_commands import (
     v2_arm_command,
     v2_stop_command,
 )
-from panda_pwr.countdown_refusal import CountdownRefusedError, seconds_left, within
+from panda_pwr.countdown_preconditions import (
+    COUNTDOWN_FAMILIES,
+    command_lock,
+    countdown_family,
+    family_of_target,
+)
+from panda_pwr.countdown_refusal import ArmNotSentError, CountdownRefusedError, within
 from panda_pwr.countdown_target import CountdownTarget, refuse_another_target
 from panda_pwr.device_commands import (
     SENDING_FAILURES,
@@ -34,45 +39,31 @@ from panda_pwr.device_commands import (
 from panda_pwr.device_http import REQUEST_TIMEOUT_SECONDS
 from panda_pwr.firmware import FirmwareFamily
 from panda_pwr.monitor import PwrMonitor
-from panda_pwr.monitor_state import ConnectionState
 from panda_pwr.readings import Countdown, PowerReading
 
-__all__ = ["COUNTDOWN_FAMILIES", "CountdownRefusedError", "arm_and_confirm", "cancel_and_confirm"]
-
-COUNTDOWN_FAMILIES = frozenset({FirmwareFamily.V2, FirmwareFamily.STOCK_V1})
+__all__ = [
+    "COUNTDOWN_FAMILIES",
+    "ArmNotSentError",
+    "CountdownRefusedError",
+    "arm_and_confirm",
+    "cancel_and_confirm",
+]
 
 CountdownCheck = Callable[[Countdown], bool]
 
 
-def countdown_family(monitor: PwrMonitor) -> FirmwareFamily:
-    snapshot = monitor.snapshot()
-    firmware = snapshot.firmware
-    if snapshot.state != ConnectionState.READING or firmware is None:
-        raise CountdownRefusedError("the Panda PWR is not being read right now")
-    if firmware.family not in COUNTDOWN_FAMILIES:
-        raise CountdownRefusedError("this Panda PWR's firmware has no countdown this plugin knows")
-    return firmware.family
-
-
-@contextmanager
-def command_lock(monitor: PwrMonitor, deadline: float | None) -> Iterator[None]:
-    waiting = -1.0 if deadline is None else max(0.0, seconds_left(deadline))
-    if not monitor.usb_command_lock.acquire(timeout=waiting):
-        raise CountdownRefusedError("another command to the Panda PWR did not finish in time")
-    try:
-        yield
-    finally:
-        monitor.usb_command_lock.release()
-
-
-def arm_and_confirm(monitor: PwrMonitor, delay_seconds: int, confirm_seconds: float) -> Countdown:
+def arm_and_confirm(
+    monitor: PwrMonitor, delay_seconds: int, confirm_seconds: float, armed_on: CountdownTarget
+) -> Countdown:
+    """Arms only `armed_on`, checked under the command lock just before sending, so an address
+    change after the record was written can never arm another Panda PWR (Daniel's third review)."""
     def armed_to_cut(countdown: Countdown) -> bool:
         remaining = countdown.remaining_seconds
         within_delay = remaining is None or remaining <= delay_seconds
         return countdown.counting and countdown.cuts_when_done is True and within_delay
 
     with command_lock(monitor, None):
-        family = countdown_family(monitor)
+        family = family_of_target(monitor, armed_on)
         command = {
             FirmwareFamily.V2: v2_arm_command(delay_seconds),
             FirmwareFamily.STOCK_V1: stock_v1_arm_form(delay_seconds),
@@ -116,12 +107,11 @@ def send_and_confirm(
     confirm_seconds, deadline = limits
     generation, address = monitor.follow_generation, monitor.following_address()
     sent_at = time.monotonic()
-    request_seconds = within(deadline, REQUEST_TIMEOUT_SECONDS)
     try:
         if family == FirmwareFamily.V2:
             send_v2_command(monitor, command)
         else:
-            post_to_stock_v1_then_read(monitor, command, request_seconds)
+            post_to_stock_v1_then_read(monitor, command, deadline)
     except SENDING_FAILURES as failure:
         raise CountdownRefusedError(f"the command could not be sent: {failure}") from failure
 

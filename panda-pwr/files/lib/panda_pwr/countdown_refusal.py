@@ -17,6 +17,10 @@ class CountdownRefusedError(Exception):
     """The countdown could not be armed or cancelled. The message is ours, safe to show."""
 
 
+class ArmNotSentError(CountdownRefusedError):
+    """Refused under the command lock before a byte of the arm went out: nothing can be armed."""
+
+
 def seconds_left(deadline: float | None) -> float:
     return math.inf if deadline is None else deadline - time.monotonic()
 

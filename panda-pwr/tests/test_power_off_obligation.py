@@ -6,46 +6,26 @@ discharged by another Panda PWR saying it is stopped (Daniel's second review of 
 
 from __future__ import annotations
 
-import json
 import time
 from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
 from fake_devices import pretend_v2, v2_takes_command
-from monitor_helpers import snapshot_when
 from panda_pwr import power_off_arming
 from panda_pwr.power_off_phases import Phase
 from power_off_helpers import (
-    PowerOffRig,
     countdown_commands_sent,
     counting_v2,
+    device_counting,
+    follow,
     power_off_rig,
+    print_ends,
     tick_until,
     turned_on,
 )
 from pretend_moonraker import PretendMoonraker
-from pretend_pwr import PretendPwr, running
-
-
-def device_counting(device: PretendPwr) -> bool:
-    return device.v2_pwr_info is not None and device.v2_pwr_info["countdown_config"] == 1
-
-
-def print_ends(rig: PowerOffRig) -> None:
-    rig.moonraker.print_state = "printing"
-    tick_until(rig.sequence, lambda state: state.phase == Phase.WATCHING)
-    tick_until(rig.sequence, lambda state: state.last_print_state == "printing")
-    rig.moonraker.print_state = "complete"
-
-
-def follow(rig: PowerOffRig, device: PretendPwr, **settings: Any) -> None:
-    address = f"127.0.0.1:{device.port}"
-    rig.settings.write_text(json.dumps({"PANDA_PWR_HOST": address, **settings}), encoding="utf-8")
-    snapshot_when(
-        rig.monitor,
-        lambda seen: seen.address == address and seen.reading is not None,
-    )
+from pretend_pwr import running
 
 
 def test_a_start_up_cancel_never_confirmed_stays_owed_past_the_wait(tmp_path: Path) -> None:

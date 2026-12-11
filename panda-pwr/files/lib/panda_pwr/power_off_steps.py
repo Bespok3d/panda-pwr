@@ -8,7 +8,8 @@ idle, no heater has a target and every heater is below the setting. Not quiet ho
 rather than ending the grace period (end-of-print macros keep Klipper busy for a moment); once the
 countdown runs, it cancels it. After the flush the ARMING phase is published with the Panda PWR it
 is for; the next tick reads the printer afresh, writes the record, and only then sends the arm, so
-an error from then on is handled as a countdown that may be armed (Daniel's reviews of 0.2.0).
+an error from then on is handled as a countdown that may be armed. While counting, only the Panda
+PWR it was armed on can say it stopped (countdown_evidence.py; Daniel's reviews of 0.2.0).
 """
 
 from __future__ import annotations
@@ -17,7 +18,7 @@ import time
 from collections.abc import Callable
 from dataclasses import replace
 
-from panda_pwr.freshness import reading_is_current
+from panda_pwr.countdown_evidence import countdown_seen, shows_stopped
 from panda_pwr.moonraker_reads import PrinterState
 from panda_pwr.power_off_arming import arming, flush_for_arming
 from panda_pwr.power_off_endings import cancel_countdown, give_up
@@ -92,10 +93,7 @@ def counting(
 ) -> SequenceState:
     if not quiet_enough(printer, settings):
         return cancel_countdown(context, state, BUSY_WHILE_COUNTING)
-    snapshot = context.monitor.snapshot()
-    countdown = None if snapshot.reading is None else snapshot.reading.countdown
-    current = reading_is_current(snapshot, time.monotonic())
-    if countdown is None or countdown.armed or not current:
+    if not shows_stopped(countdown_seen(context.monitor, state.target)):
         return state
     return give_up(context, state, STOPPED_ON_DEVICE, Outcome.CANCELLED)
 

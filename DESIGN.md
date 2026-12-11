@@ -329,8 +329,11 @@ offered on it** (the page says so).
    (Daniel's second review). The next tick reads the settings and the printer afresh (the flush can
    take a while): a print started meanwhile ends the power-off, anything not quiet goes back to the
    cool-down. Then it checks the Panda PWR is still the same one, writes the record (a record that
-   cannot be written means nothing is armed), and only then sends the arm. From ARMING on, anything
-   that goes wrong, an error included, is handled as a countdown that may be armed. A
+   cannot be written means nothing is armed), and only then sends the arm, **checking once more,
+   under the command lock and just before sending, that the Panda PWR followed is the one in the
+   record** (Daniel's third review): an address change after the record was written arms nothing
+   anywhere, and since nothing went out, the record says so and the power-off ends. From ARMING on,
+   anything else that goes wrong, an error included, is handled as a countdown that may be armed. A
    write that starts after this (Moonraker's database, a log line) can still be cut, but a printer
    switched off by hand has the same exposure, and Lucio counts it usually safe (5.1).
 5. **Arm the PWR.** V2: `{"pwr_info":{"countdown_target_s":<delay>}}`, which alone starts it, even
@@ -348,8 +351,15 @@ offered on it** (the page says so).
    threshold, Moonraker not answering, or Cancel on the page cancels it (step 8). **Told to stop**
    (an update, an uninstall, a daemon restart), the service cancels the countdown before it stops
    following the Panda PWR; the wait for a tick in flight, every request and every confirmation
-   share one 15 s deadline. A cancel it cannot confirm leaves the record counting, for step 9 at the
-   next start (Daniel's reviews). **Measured from the adapter (read 2026-12-02):** the U1's init
+   share one 15 s deadline, each request taking what is left of it when it starts (a stock V1's
+   POST and the read after it included, Daniel's third review). A request's timeout is the socket's
+   limit on silence, not on the request's length, so the stop also holds the deadline as wall-clock
+   time itself: past it, the cancel is abandoned. A cancel it cannot confirm in time leaves the
+   record counting, for step 9 at the next start (Daniel's reviews). **While it counts, only the
+   Panda PWR it was armed on can say the countdown stopped** (stopped on the device): its reading
+   counts only when it is current, the Panda PWR followed is that target, and the connection did not
+   change while looking. Another Panda PWR reading "stopped" after an address change leaves the
+   countdown, its target and its record as they are (Daniel's third review). **Measured from the adapter (read 2026-12-02):** the U1's init
    script stops a service with `start-stop-daemon -K`, which sends SIGTERM and does not wait, and a
    restart starts the next process 1 s later. So the service frees its port first (the web server
    stops before the cancel), and the process stays alive until the cancel is done. Whether the
@@ -388,7 +398,12 @@ offered on it** (the page says so).
     was switched on again on purpose: nothing is resumed. Only a record armed on the same Panda PWR is
     resumed. **A start-up cancel not confirmed by the end of the wait, or no reading at all while the
     record says a power-off of ours may be counting, stays owed** in the cancelling phase rather than
-    being given up (Daniel's second review).
+    being given up (Daniel's second review). **The record comes first, before the setting**
+    (Daniel's third review): a record of ours still counting is settled whether "Power off after
+    print" is on or off now, and only by the Panda PWR it names. Its countdown read stopped there
+    closes the record; running there is cancelled there (and resumed only with the setting on);
+    not read, read without a countdown, or another Panda PWR followed keeps it owed in the
+    cancelling phase once the wait is over. With no record of ours, step 9 applies as before.
     **What this cannot fix:** when the restarted count is shorter than the boot until the service
     starts, the PWR cuts the U1 mid-boot before the service can cancel. Both models restart the
     countdown from its full length at power-up (measured on the V2 2026-11-28; Daniel's inference

@@ -6,6 +6,11 @@ A V2 takes JSON over the open WebSocket, signed when logged in with High Securit
 (v2_signed_commands.py). A stock V1 takes a form on `POST /set`, and is read once at once
 afterwards, so the confirmation does not wait for the next poll. The commands themselves are built
 elsewhere, from closed tables (usb_ports.py, countdown_commands.py).
+
+A deadline is one `time.monotonic()` moment for the POST and the GET together; each request gets
+what is left of it when it starts (Daniel's third review). A request's timeout is the socket's
+limit on silence, not on its length, so a device answering slowly but steadily can still run past
+it: the stop holds its wall-clock budget itself (power_off_sequence.py).
 """
 
 from __future__ import annotations
@@ -14,6 +19,7 @@ import time
 from http import HTTPStatus
 from typing import TYPE_CHECKING
 
+from panda_pwr.countdown_refusal import within
 from panda_pwr.device_http import (
     REQUEST_TIMEOUT_SECONDS,
     DeviceUnreachableError,
@@ -40,15 +46,16 @@ def send_v2_command(monitor: PwrMonitor, command_text: str) -> None:
 
 
 def post_to_stock_v1_then_read(
-    monitor: PwrMonitor, form: str, timeout_seconds: float = REQUEST_TIMEOUT_SECONDS
+    monitor: PwrMonitor, form: str, deadline: float | None = None
 ) -> None:
     address = monitor.following_address()
     if address is None:
         raise DeviceUnreachableError("the Panda PWR is not connected")
-    status = post_form(address, STOCK_V1_SET_PATH, form, timeout_seconds)
+    status = post_form(address, STOCK_V1_SET_PATH, form, within(deadline, REQUEST_TIMEOUT_SECONDS))
     if status != HTTPStatus.OK:
         raise DeviceUnreachableError(f"the Panda PWR answered the command with {status}")
-    ele_data = get_json_object(address, STOCK_V1_READINGS_PATH, timeout_seconds)
+    read_seconds = within(deadline, REQUEST_TIMEOUT_SECONDS)
+    ele_data = get_json_object(address, STOCK_V1_READINGS_PATH, read_seconds)
     reading = None if ele_data is None else stock_v1_reading_from(ele_data, time.monotonic())
     if reading is not None:
         monitor.take_reading(reading)

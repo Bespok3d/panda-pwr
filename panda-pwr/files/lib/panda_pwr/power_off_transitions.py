@@ -1,8 +1,9 @@
 # SPDX-FileCopyrightText: Copyright (C) 2026 Mauker and the Bespok3d contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """What the power-off does next, decided once per tick (DESIGN.md 5): a cancel not yet confirmed
-first, whatever else holds; then the setting, the start-up check and a cancel from the page, none
-of which needs Moonraker; then the phase's own step with what Moonraker says now.
+first, whatever else holds; then the start-up check, which reads the plugin's own record before
+the setting; then the setting and a cancel from the page, neither of which needs Moonraker; then
+the phase's own step with what Moonraker says now.
 """
 
 from __future__ import annotations
@@ -33,23 +34,22 @@ def next_state(
 ) -> SequenceState:
     if state.phase == Phase.CANCELLING:
         return keep_cancelling(context, state)
+    # Before the setting: a power-off of ours left counting is owed even with it off now.
+    if state.phase == Phase.STARTING:
+        return check_at_start(context, state, settings)
     if not settings.turned_on:
         return turned_off(context, state)
     decided = decided_without_the_printer(context, state, settings, cancel_asked)
-    if decided is not None:
-        return decided
-    return step_with_the_printer(context, state, settings)
+    return decided if decided is not None else step_with_the_printer(context, state, settings)
 
 
 def decided_without_the_printer(
     context: SequenceContext, state: SequenceState, settings: PowerOffSettings,
     cancel_asked: bool,
 ) -> SequenceState | None:
-    """Turned on just now, the start-up check, or a cancel: none of them needs Moonraker."""
+    """Turned on just now, or a cancel: neither needs Moonraker."""
     if state.phase == Phase.OFF:
         return SequenceState(Phase.WATCHING)
-    if state.phase == Phase.STARTING:
-        return check_at_start(context, state, settings)
     if cancel_asked and state.phase in CANCELLABLE_PHASES:
         return end_without_cut(context, state, CANCELLED_ON_PAGE, Outcome.CANCELLED)
     return None

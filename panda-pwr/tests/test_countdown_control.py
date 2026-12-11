@@ -19,6 +19,7 @@ from panda_pwr.countdown_control import (
     arm_and_confirm,
     cancel_and_confirm,
 )
+from panda_pwr.countdown_target import followed_target
 from panda_pwr.monitor import PwrMonitor
 from panda_pwr.readings import PowerReading
 from pretend_pwr import running
@@ -33,7 +34,7 @@ def test_a_v2_countdown_is_armed_and_cancelled_over_its_websocket(tmp_path: Path
         settings_for(tmp_path, f"127.0.0.1:{device.port}"), SWITCHING_TIMING
     ) as monitor:
         reading_present(monitor)
-        armed = arm_and_confirm(monitor, 60, 2.0)
+        armed = arm_and_confirm(monitor, 60, 2.0, followed_target(monitor))
         cancelled = cancel_and_confirm(monitor, 2.0)
     assert armed.counting and armed.cuts_when_done is True and armed.remaining_seconds == 60
     assert not cancelled.armed
@@ -48,7 +49,7 @@ def test_a_stock_v1_countdown_is_armed_by_form_and_cancelled_in_two(tmp_path: Pa
         settings_for(tmp_path, f"127.0.0.1:{device.port}"), SWITCHING_TIMING
     ) as monitor:
         reading_present(monitor)
-        armed = arm_and_confirm(monitor, 90, 2.0)
+        armed = arm_and_confirm(monitor, 90, 2.0, followed_target(monitor))
         cancelled = cancel_and_confirm(monitor, 2.0)
     assert armed.counting and armed.cuts_when_done is True
     assert not cancelled.armed and cancelled.cuts_when_done is False
@@ -67,7 +68,7 @@ def test_an_arm_the_v2_does_not_show_is_refused(tmp_path: Path) -> None:
     ) as monitor:
         reading_present(monitor)
         with pytest.raises(CountdownRefusedError, match="did not confirm"):
-            arm_and_confirm(monitor, 60, 0.5)
+            arm_and_confirm(monitor, 60, 0.5, followed_target(monitor))
 
 
 def test_dragonpwr_has_no_countdown_and_is_sent_nothing(tmp_path: Path) -> None:
@@ -77,7 +78,7 @@ def test_dragonpwr_has_no_countdown_and_is_sent_nothing(tmp_path: Path) -> None:
     ) as monitor:
         reading_present(monitor)
         with pytest.raises(CountdownRefusedError, match="no countdown"):
-            arm_and_confirm(monitor, 60, 0.5)
+            arm_and_confirm(monitor, 60, 0.5, followed_target(monitor))
     assert device.posted == []
     assert all(line.startswith("GET ") for line in device.request_lines)
 
@@ -89,7 +90,7 @@ def test_a_delay_outside_the_range_is_never_sent(tmp_path: Path, delay_seconds: 
     ) as monitor:
         reading_present(monitor)
         with pytest.raises(DelayOutOfRangeError):
-            arm_and_confirm(monitor, delay_seconds, 0.5)
+            arm_and_confirm(monitor, delay_seconds, 0.5, followed_target(monitor))
     assert device.client_texts == []
 
 
@@ -112,4 +113,4 @@ def test_a_confirmation_from_another_connection_does_not_count(tmp_path: Path) -
         with patch.object(
             monitor.store, "wait_for_reading", side_effect=reconnected_meanwhile
         ), pytest.raises(CountdownRefusedError, match="connection"):
-            arm_and_confirm(monitor, 60, 2.0)
+            arm_and_confirm(monitor, 60, 2.0, followed_target(monitor))
