@@ -1,11 +1,11 @@
 {
   "name": "panda-pwr",
   "title": "Panda PWR",
-  "version": "0.1.0",
-  "description": "Brings the BIQU Panda PWR smart power controller into your printer's web interface.\n\nIts page shows your Panda PWR's live readings: voltage, current, power, the energy used, and whether the printer's power and the USB ports are on. Its USB ports show as switches in Fluidd and Mainsail, locked while a print runs, so a light or a small accessory can follow the printer. The readings are kept for as many days as you choose, one row a minute, shown on its page as charts for the last hour, 6 hours, 24 hours or 7 days, and can be fetched as JSON or scraped by Prometheus, for Grafana and similar tools. It works with the Panda PWR V2, with a V1 on BIQU's own firmware, and with a V1 on the DragonPWR community firmware, and finds out by itself which one you have. Enter the Panda PWR's IP address in this plugin's settings.\n\nSwitching the printer off safely after a print comes in a later version.\n\nIt never cuts the power to a running printer. The Panda PWR feeds the printer's own computer, so the plugin has no switch for the printer's power, and the only way it will ever switch the printer off is after a clean shutdown, and only if you turn that on.",
+  "version": "0.2.0",
+  "description": "Brings the BIQU Panda PWR smart power controller into your printer's web interface.\n\nIts page shows your Panda PWR's live readings: voltage, current, power, the energy used, and whether the printer's power and the USB ports are on. Its USB ports show as switches in Fluidd and Mainsail, locked while a print runs, so a light or a small accessory can follow the printer. The readings are kept for as many days as you choose, one row a minute, shown on its page as charts for the last hour, 6 hours, 24 hours or 7 days, and can be fetched as JSON or scraped by Prometheus, for Grafana and similar tools. It works with the Panda PWR V2, with a V1 on BIQU's own firmware, and with a V1 on the DragonPWR community firmware, and finds out by itself which one you have. Enter the Panda PWR's IP address in this plugin's settings.\n\nNew in 0.2.0, an experiment and off by default: it can switch the printer off after a print. Once the print has ended, a few minutes have passed with no new print, the heaters have cooled and the printer is idle, it arms the Panda PWR's own countdown, and the Panda PWR switches the printer off when it ends, as if you had switched it off yourself. You can cancel it on the plugin's page until then. On a Panda PWR V2 and a V1 on BIQU's firmware.\n\nIt never switches the printer off while it prints, heats or moves, and there is no switch for the printer's power anywhere else in the plugin.",
   "tagline": "Your Panda PWR's live readings and USB switches, in your printer's web interface.",
   "category": "system",
-  "channel": "testing",
+  "channel": "experiment",
   "printer_specific": false,
   "min_daemon_version": "0.14.0",
   "changelog": "doc/CHANGELOG.md",
@@ -57,6 +57,59 @@
       "required": false,
       "userEditable": true,
       "scope": "printer"
+    },
+    {
+      "key": "POWER_OFF_AFTER_PRINT",
+      "label": "Power off after print (experiment)",
+      "type": "toggle",
+      "default": false,
+      "hint": "When on, the Panda PWR switches the printer off after a print: after the minutes below with no new print, once the heaters have cooled and the printer is idle, through the Panda PWR's own countdown. Cancel it on the plugin's page. A Panda PWR V2 or a V1 on BIQU's firmware only. While on, a countdown found running on the Panda PWR when the plugin starts is cancelled.",
+      "required": false,
+      "userEditable": true,
+      "scope": "printer"
+    },
+    {
+      "key": "POWER_OFF_ALSO_AFTER_FAILED",
+      "label": "Also after a cancelled or failed print",
+      "type": "toggle",
+      "default": false,
+      "hint": "Off: only a print that completed switches the printer off, so a failed one can be looked at first.",
+      "required": false,
+      "userEditable": true,
+      "scope": "printer"
+    },
+    {
+      "key": "POWER_OFF_GRACE_MINUTES",
+      "label": "Minutes before switching off",
+      "type": "number",
+      "placeholder": "5",
+      "default": 5,
+      "hint": "How long after the print the plugin waits, with Cancel on its page, before it starts switching off. 0 to 60.",
+      "required": false,
+      "userEditable": true,
+      "scope": "printer"
+    },
+    {
+      "key": "POWER_OFF_COOL_BELOW_C",
+      "label": "Cool below (C)",
+      "type": "number",
+      "placeholder": "50",
+      "default": 50,
+      "hint": "Every heater must be below this before the printer is switched off, so the hotend fans can stop safely. 30 to 80. If they have not cooled within 30 minutes, the printer stays on.",
+      "required": false,
+      "userEditable": true,
+      "scope": "printer"
+    },
+    {
+      "key": "POWER_OFF_CUT_DELAY_SECONDS",
+      "label": "Countdown on the Panda PWR (seconds)",
+      "type": "number",
+      "placeholder": "60",
+      "default": 60,
+      "hint": "The countdown armed on the Panda PWR; it switches the printer off when it ends. 60 to 600. It must be longer than your printer takes to start up, so a power cut during it cannot switch the printer off again while it boots.",
+      "required": false,
+      "userEditable": true,
+      "scope": "printer"
     }
   ],
   "requires": {
@@ -84,6 +137,31 @@
         "description": "Existing DragonPWR control token, or web when none is set; never expanded into files.",
         "required": false,
         "default": "web"
+      },
+      {
+        "name": "POWER_OFF_AFTER_PRINT",
+        "description": "Whether the Panda PWR switches the printer off after a print.",
+        "required": false
+      },
+      {
+        "name": "POWER_OFF_ALSO_AFTER_FAILED",
+        "description": "Whether a cancelled or failed print also switches the printer off.",
+        "required": false
+      },
+      {
+        "name": "POWER_OFF_GRACE_MINUTES",
+        "description": "Minutes to wait after a print before switching off.",
+        "required": false
+      },
+      {
+        "name": "POWER_OFF_COOL_BELOW_C",
+        "description": "The temperature every heater must be below before switching off.",
+        "required": false
+      },
+      {
+        "name": "POWER_OFF_CUT_DELAY_SECONDS",
+        "description": "The countdown armed on the Panda PWR, in seconds.",
+        "required": false
       }
     ]
   },
@@ -124,7 +202,9 @@
           "--history-database",
           "$BESPOK3D/var/lib/panda-pwr/history.sqlite3",
           "--v2-login-file",
-          "$BESPOK3D_PLUGINS/panda-pwr/v2-login.json"
+          "$BESPOK3D_PLUGINS/panda-pwr/v2-login.json",
+          "--power-off-record",
+          "$BESPOK3D/var/lib/panda-pwr/power-off.json"
         ],
         "autostart": true,
         "ports": [

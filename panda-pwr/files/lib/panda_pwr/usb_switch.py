@@ -12,13 +12,16 @@ from __future__ import annotations
 import time
 from http import HTTPStatus
 
-from panda_pwr.device_http import DeviceUnreachableError, get_json_object, post_form
+from panda_pwr.device_commands import (
+    SENDING_FAILURES,
+    post_to_stock_v1_then_read,
+    send_v2_command,
+)
 from panda_pwr.firmware import FirmwareFamily
 from panda_pwr.freshness import reading_is_current
 from panda_pwr.monitor import PwrMonitor
 from panda_pwr.monitor_state import ConnectionState
 from panda_pwr.native_usb_session import NativeUsbRefusalError, switch_native_usb
-from panda_pwr.protocols import STOCK_V1_READINGS_PATH, stock_v1_reading_from
 from panda_pwr.readings import PowerReading
 from panda_pwr.usb_ports import (
     UsbPortName,
@@ -27,9 +30,6 @@ from panda_pwr.usb_ports import (
     stock_v1_usb_form,
     v2_usb_command,
 )
-from panda_pwr.websocket_connection import WebSocketClosedError
-
-STOCK_V1_SWITCH_PATH = "/set"
 
 
 class UsbSwitchRefusedError(Exception):
@@ -111,7 +111,7 @@ def dispatch_usb(monitor: PwrMonitor, port: UsbPortName, switched_on: bool) -> b
     sent_at = time.monotonic()
     try:
         send(monitor, port, switched_on)
-    except (OSError, DeviceUnreachableError, WebSocketClosedError) as failure:
+    except SENDING_FAILURES as failure:
         raise UsbSwitchRefusedError(
             f"the switch could not be sent: {failure}", HTTPStatus.BAD_GATEWAY
         ) from failure
@@ -140,23 +140,8 @@ def dispatch_usb(monitor: PwrMonitor, port: UsbPortName, switched_on: bool) -> b
 
 
 def send_to_v2(monitor: PwrMonitor, port: UsbPortName, switched_on: bool) -> None:
-    connection = monitor.v2_connection()
-    if connection is None:
-        raise WebSocketClosedError("the Panda PWR is not connected")
-    command = v2_usb_command(port, switched_on)
-    signer = monitor.v2_signer()
-    connection.send_text(command if signer is None else signer.envelope(command))
+    send_v2_command(monitor, v2_usb_command(port, switched_on))
 
 
 def send_to_stock_v1(monitor: PwrMonitor, port: UsbPortName, switched_on: bool) -> None:
-    """POST the form, then read once at once, so the answer does not wait for the next poll."""
-    address = monitor.following_address()
-    if address is None:
-        raise DeviceUnreachableError("the Panda PWR is not connected")
-    status = post_form(address, STOCK_V1_SWITCH_PATH, stock_v1_usb_form(port, switched_on))
-    if status != HTTPStatus.OK:
-        raise DeviceUnreachableError(f"the Panda PWR answered the switch with {status}")
-    ele_data = get_json_object(address, STOCK_V1_READINGS_PATH)
-    reading = None if ele_data is None else stock_v1_reading_from(ele_data, time.monotonic())
-    if reading is not None:
-        monitor.take_reading(reading)
+    post_to_stock_v1_then_read(monitor, stock_v1_usb_form(port, switched_on))

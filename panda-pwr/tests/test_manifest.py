@@ -255,3 +255,27 @@ def test_no_optional_text_setting_defaults_to_empty() -> None:
     assert optional_text, "the DragonPWR token is an optional text setting"
     for entry in optional_text:
         assert str(entry.get("default", "")).strip(), entry["key"]
+
+
+# The countdown is the one path to the main output going off (DESIGN.md 2 and 5). Its commands are
+# built in one module, so a later feature cannot arm one from anywhere else by accident.
+COUNTDOWN_COMMAND = re.compile(r"countdown_target_s|countdown_ctl|auto_poweroff=")
+COUNTDOWN_COMMANDS_MODULE = "files/lib/panda_pwr/countdown_commands.py"
+
+
+def test_countdown_commands_are_built_in_one_module_only() -> None:
+    builders = sorted(
+        str(path.relative_to(PLUGIN_ROOT))
+        for path in shipped_files()
+        if COUNTDOWN_COMMAND.search(path.read_text(encoding="utf-8", errors="ignore"))
+    )
+    assert builders == [COUNTDOWN_COMMANDS_MODULE]
+
+
+def test_every_power_off_setting_is_declared_and_off_by_default() -> None:
+    declared = {entry["key"]: entry for entry in MANIFEST["config"]}
+    variables = {entry["name"] for entry in MANIFEST["requires"]["variables"]}
+    power_off_keys = [key for key in declared if key.startswith("POWER_OFF_")]
+    assert len(power_off_keys) == 5 and set(power_off_keys) <= variables
+    assert declared["POWER_OFF_AFTER_PRINT"]["default"] is False
+

@@ -88,7 +88,28 @@ def pretend_v2(
         fallback=REDIRECT_HOME,
         websocket_script=script,
         v2_pwr_info=v2_pwr_info(230.5, 120.4),
+        apply_command=v2_takes_command,
     )
+
+
+def v2_takes_command(pwr_info: dict[str, Any], change: dict[str, Any]) -> None:
+    """A V2's countdown as measured on 2026-11-27 (DESIGN.md 3.2): a target alone starts it, and
+    `countdown_config` 0 stops it and resets the count. `sw_auto_power_off` follows at once here
+    (2 s later on the device). Anything else is copied in."""
+    if "countdown_target_s" in change:
+        target = change["countdown_target_s"]
+        pwr_info.update(
+            countdown_target_s=target, countdown_current_s=target, countdown_config=1,
+            sw_auto_power_off=1,
+        )
+        return
+    if change.get("countdown_config") == 0:
+        pwr_info.update(
+            countdown_config=0, sw_auto_power_off=0,
+            countdown_current_s=pwr_info["countdown_target_s"],
+        )
+        return
+    pwr_info.update(change)
 
 
 STOCK_V1_ELE_DATA = {
@@ -115,12 +136,24 @@ def pretend_stock_v1() -> PretendPwr:
 
 
 def stock_v1_takes_usb_form(device: PretendPwr, path: str, form: str) -> None:
-    """A stock V1 switching its USB port as BIQU's pwr_api.md describes `POST /set usb=0|1`."""
+    """A stock V1 taking `POST /set` as BIQU's pwr_api.md describes it: `usb=0|1`, and its
+    countdown as Daniel measured it (2026-11-27): `countdown_ctl=1` with `countdown_val` starts it,
+    `countdown_ctl=0` stops it and leaves `auto_poweroff` as it was, `auto_poweroff=0|1` sets the
+    flag. The V1 writes `auto_poweroff` and `countdown` as strings."""
     fields = dict(field.split("=", 1) for field in form.split("&") if "=" in field)
-    if path != "/set" or "usb" not in fields:
+    if path != "/set":
         return
     ele_data = json.loads(device.answers["/update_ele_data"].body)
-    device.answers["/update_ele_data"] = as_json({**ele_data, "usb_state": int(fields["usb"])})
+    changes: dict[str, Any] = {}
+    if "usb" in fields:
+        changes["usb_state"] = int(fields["usb"])
+    if "countdown_val" in fields:
+        changes["countdown"] = fields["countdown_val"]
+    if "countdown_ctl" in fields:
+        changes["countdown_state"] = int(fields["countdown_ctl"])
+    if "auto_poweroff" in fields:
+        changes["auto_poweroff"] = fields["auto_poweroff"]
+    device.answers["/update_ele_data"] = as_json({**ele_data, **changes})
 
 
 DRAGONPWR_V1_CAPABILITIES = ["power_switch", "usb_switch", "polling"]

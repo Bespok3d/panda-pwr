@@ -13,9 +13,15 @@ A stock V1 (DESIGN.md 3.1) answers `GET /update_ele_data` with its readings.
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
+from panda_pwr.countdown_reading import (
+    STOCK_V1_COUNTDOWN_KEYS,
+    V2_COUNTDOWN_KEYS,
+    CountdownKeys,
+    countdown_in,
+)
 from panda_pwr.readings import PowerReading, ReadingKeys, reading_from
 
 V2_READING_KEYS = ReadingKeys(
@@ -70,7 +76,8 @@ def v2_update_from(message_text: str, received_at: float) -> V2Update:
 def v2_reading_in(pwr_info: Any, received_at: float) -> PowerReading | None:
     if not isinstance(pwr_info, dict):
         return None
-    return reading_from(pwr_info, V2_READING_KEYS, received_at)
+    reading = reading_from(pwr_info, V2_READING_KEYS, received_at)
+    return with_countdown(reading, pwr_info, V2_COUNTDOWN_KEYS)
 
 
 def v2_firmware_version_in(settings: Any) -> str | None:
@@ -80,7 +87,14 @@ def v2_firmware_version_in(settings: Any) -> str | None:
 
 
 def stock_v1_reading_from(ele_data: dict[str, Any], received_at: float) -> PowerReading | None:
-    return reading_from(ele_data, STOCK_V1_READING_KEYS, received_at)
+    reading = reading_from(ele_data, STOCK_V1_READING_KEYS, received_at)
+    return with_countdown(reading, ele_data, STOCK_V1_COUNTDOWN_KEYS)
+
+
+def with_countdown(
+    reading: PowerReading | None, source: dict[str, Any], keys: CountdownKeys
+) -> PowerReading | None:
+    return None if reading is None else replace(reading, countdown=countdown_in(source, keys))
 
 
 def printable_version(reported: Any) -> str:

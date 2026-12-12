@@ -23,8 +23,9 @@ PAGE_TEMPLATE = """<!DOCTYPE html>
 <div id="live" aria-live="polite">{live}</div>
 {history}
 {v2_login}
-<p class="note">This page only reads your Panda PWR. Its USB ports can be switched from Fluidd and
-Mainsail; nothing in this plugin can switch your printer's power.</p>
+<p class="note">Its USB ports can be switched from Fluidd and Mainsail. Your printer's power is
+never switched from here: only the power-off after a print, if you turn it on in the settings, has
+the Panda PWR switch it off, at a quiet moment after the print.</p>
 <p class="note">Version {version} is installed and running.
 <a href="status">Status as JSON</a> &middot; <a href="health">Health check</a></p>
 <script src="assets/live.js"></script>
@@ -32,6 +33,7 @@ Mainsail; nothing in this plugin can switch your printer's power.</p>
 <script src="assets/chart_kinds.js"></script>
 <script src="assets/history.js"></script>
 <script src="assets/v2_login.js"></script>
+<script src="assets/after_print.js"></script>
 </body>
 </html>
 """
