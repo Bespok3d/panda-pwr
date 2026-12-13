@@ -452,13 +452,17 @@ that (measured: it cuts with no client connected).
 
 Repo `Bespok3d/panda-pwr` (private while unreleased; public before the first release, see
 `CONTRIBUTING.md`). The plugin lives in `panda-pwr/` (manifest, `files/`,
-`doc/`, `tests/`), `scripts/check.sh` on `lib_bespok3d`, `CLAUDE.md`, `AGENTS.md`, `CONTRIBUTING.md`,
+`doc/`, `tests/`), `scripts/check.sh` on `@bespok3d/tooling` from npm (on the `lib_bespok3d`
+submodule until 2026-12-13), `CLAUDE.md`, `AGENTS.md`, `CONTRIBUTING.md`,
 and the release setup copied from Bespok3d/panda-breath on 2026-12-02 (Mauricio's call): `pr-gate.yml`
 (the whole gate on every pull request), `pr-build.yml` and `pr-build-comment.yml` (a package to
 download for every pull request, never published), `release.yml` (b3-builder's managed release on a
 `plugin-panda-pwr-v<version>` tag, then the atom registered in the org's main index) and
 `scripts/tag_version_guard.sh`. The repo goes public for the first release (org secrets do not reach
-a private repo on GitHub's free plan, and the app cannot download a private repo's release assets). Licence: AGPL-3.0-or-later (Mauricio, 2026-11-24; nothing vendored).
+a private repo on GitHub's free plan, and the app cannot download a private repo's release assets). Brought up to panda-breath's
+shape again on 2026-12-13: every action pinned to a commit, b3-builder 0.2.0 (main-index now
+refuses an entry that leaves out a field the builder derives from the signed package), the current
+index registration. Licence: AGPL-3.0-or-later (Mauricio, 2026-11-24; nothing vendored).
 
 - **A supervised standard-library Python service** (`/usr/bin/python3`, no wheels), bound to
   127.0.0.1, port **8098** (read 2026-11-24: no published Bespok3d manifest or nginx location uses it;

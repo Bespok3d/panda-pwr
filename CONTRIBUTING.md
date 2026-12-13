@@ -18,25 +18,25 @@ The platform documentation lives with the build tool:
 
 | Tool | Why |
 | --- | --- |
-| git 2.23 or newer | cloning with the submodule |
+| git 2.23 or newer | `git switch` |
 | Python 3.11 | the printer's runtime; the gate and `tests/run.sh` refuse other versions (or install `uv`, which provisions 3.11) |
-| Node 20 or newer | the shared detectors and the builder |
+| Node 20.11 or newer | the shared gate helpers (from npm) and the builder |
 | shellcheck | the gate lints the shell scripts |
 
 The plugin has **no runtime dependencies**: standard library only, nothing to `pip install`, no
 wheels to bake. Keep it that way unless a dependency earns a venv on the printer.
 
-## 2. Clone with the submodule
+## 2. Clone and install the gate helpers
 
 ```sh
-git clone --recurse-submodules git@github.com:Bespok3d/panda-pwr.git
+git clone git@github.com:Bespok3d/panda-pwr.git
+cd panda-pwr
+npm ci
 ```
 
-Already cloned, or the gate says `gate-lib.sh` is missing:
-
-```sh
-git submodule sync --recursive && git submodule update --init --recursive
-```
+The gate's shared helpers come from the public npm package `@bespok3d/tooling`, pinned in
+`package.json`. Seeing `The shared gate helpers are missing`? Run `npm ci` once from the repo
+root; run it again when a pull moves the pin in `package.json`.
 
 ## 3. Branch, change, gate
 

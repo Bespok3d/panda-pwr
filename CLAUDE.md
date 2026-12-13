@@ -93,8 +93,9 @@ path, a raw shell command, or a setup script that runs on the printer. The daemo
    measured, not assumed.
 2. **Scope it to a user story** from `DESIGN.md`. Implement only what the story needs.
 3. **Write the change** to the rules above.
-4. **Run the gate and make it green:** `bash scripts/check.sh` (it needs the `lib_bespok3d`
-   submodule: `git submodule update --init --recursive`). It runs ruff, mypy and pytest over the
+4. **Run the gate and make it green:** `bash scripts/check.sh` (it needs the shared helpers
+   from the `@bespok3d/tooling` npm package pinned in `package.json`: `npm ci` once from the repo
+   root). It runs ruff, mypy and pytest over the
    plugin's Python, and the shared detectors: release-trigger, manifest-origin, workflow-pinning,
    the em-dash guard and shellcheck.
 

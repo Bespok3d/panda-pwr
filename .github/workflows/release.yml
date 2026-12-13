@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
 name: build-and-release
 
-# Copied from Bespok3d/panda-breath on 2026-12-02, the org's current release shape; only the Python
+# Copied from Bespok3d/panda-breath on 2026-12-13 (its "Pin every action to a commit, builder 0.2.0,
+# tooling 0.2.0, current index registration"), the org's current release shape; only the Python
 # setup below is added, because this plugin's tests need 3.11.
 #
 # Build, test, pack, and release every plugin in this repo through the one reusable Bespok3d build
@@ -24,7 +25,7 @@ on:
       prospective-tag: { type: string, required: true }
       selected-ids: { type: string, required: true }
       expected-source-sha: { type: string, required: true }
-      release-kind: { type: choice, options: [draft, prerelease, live], default: draft }
+      release-kind: { description: 'draft, prerelease or live. Prerelease means Staging: the package needs something Live does not support yet.', type: choice, options: [draft, prerelease, live], default: draft }
       publish: { type: boolean, default: false }
       prepared-receipt: { type: string, default: '' }
 
@@ -35,7 +36,7 @@ jobs:
       actions: read
       contents: write   # create releases on this repo
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
@@ -49,12 +50,12 @@ jobs:
 
       # The printer runs 3.11, and the builder runs panda-pwr/tests/run.sh after packing, which refuses
       # any other interpreter. The runner's own python3 is newer, so 3.11 is set up first.
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.11'
 
       - id: release
-        uses: Bespok3d/b3-builder@1c4dcd5b89f04d64bfd4b3390fd37ba390f88b9d
+        uses: Bespok3d/b3-builder@3109bfa4dbded003ec4f7bb47846df6125f0027d # v0.2.0
         with:
           managed-release: 'true'
           release-tag: ${{ inputs.prospective-tag }}
@@ -72,7 +73,7 @@ jobs:
           bake: 'false'
           atom-repo: ${{ github.repository }}
 
-      - uses: Bespok3d/main-index/.github/actions/register-atoms@64c6058ae74e81a1eb3c29248369918a7dbec647
+      - uses: Bespok3d/main-index/.github/actions/register-atoms@88ba59992e366fa37388372b80ffd83475ef2e26
         if: ${{ steps.release.outputs.publish == 'true' }}
         with:
           selected-ids: ${{ steps.release.outputs.selected-ids }}
