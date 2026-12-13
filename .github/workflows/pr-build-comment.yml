@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: Copyright (C) 2026 unlucio and the Bespok3d contributors
 # SPDX-License-Identifier: GPL-3.0-only
-# Copied from Bespok3d/panda-breath on 2026-12-02, unchanged.
+# Copied from Bespok3d/panda-breath on 2026-12-13, unchanged.
 name: pr-build-comment
 
 # Put the pr-build package link on the pull request it belongs to.

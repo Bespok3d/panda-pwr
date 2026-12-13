@@ -32,7 +32,7 @@ panda-pwr/                  the plugin: what the builder packs
   doc/                      the store page, changelog and attributions
   tests/                    pytest suite, and run.sh for CI and the release Action
 scripts/check.sh            the gate
-lib_bespok3d/               submodule: the shared gate tooling
+package.json                pins @bespok3d/tooling, the shared gate helpers (`npm ci`)
 DESIGN.md                   the plan and what has been measured
 CLAUDE.md, AGENTS.md        the contract for AI assistants
 CONTRIBUTING.md             setup, gate, build, release

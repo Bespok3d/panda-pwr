@@ -26,3 +26,6 @@ notes/
 *.asc
 *.gpg
 *.key
+
+# The shared gate helpers, installed by `npm ci` from package.json. Never committed.
+node_modules/

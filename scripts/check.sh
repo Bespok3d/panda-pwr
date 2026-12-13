@@ -6,12 +6,14 @@
 set -uo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-# lib_bespok3d is a submodule of this repo. This is the one line that knows where the shared tooling
-# lives; see lib_bespok3d/tooling/README.md.
-B3D_TOOLING="${B3D_TOOLING:-$REPO_ROOT/lib_bespok3d/tooling}"
+# The shared gate helpers come from the @bespok3d/tooling dev dependency pinned in package.json.
+# This is the one line that knows where they are.
+B3D_TOOLING="${B3D_TOOLING:-$(cd "$REPO_ROOT" && npx --no-install b3d-tooling-path 2> /dev/null)}"
 if [ ! -f "$B3D_TOOLING/gate-lib.sh" ]; then
-    echo "ERROR: $B3D_TOOLING/gate-lib.sh is missing. The lib_bespok3d submodule is not checked out." >&2
-    echo "       git submodule sync --recursive && git submodule update --init --recursive" >&2
+    echo "The shared gate helpers are missing: @bespok3d/tooling is not installed." >&2
+    echo "Run this once from the repo root, then try again:" >&2
+    echo "  npm ci" >&2
+    echo "See CONTRIBUTING.md for the full environment setup." >&2
     exit 2
 fi
 # shellcheck source=/dev/null
@@ -30,7 +32,7 @@ echo "panda-pwr gate"
 
 b3d_python_tools
 
-# Scoped to the plugin, never the repo root: at the root these would walk the submodule's own tree.
+# Scoped to the plugin, never the repo root: at the root these would walk node_modules.
 run_check "ruff"   ruff_in_dir   "$PLUGIN_DIR" files tests
 run_check "mypy"   mypy_in_dir   "$PLUGIN_DIR" files/lib/panda_pwr tests
 run_check "pytest" pytest_in_dir "$PLUGIN_DIR" tests
